@@ -95,6 +95,21 @@ Each entry covers: **what** changed or was decided, **why**, the **trade-off**, 
 - **Spot check after the fix:** E-101 → "new invoice portal rollout"; H-201 → "invoice portal migration"; T-301 → "invoice portal migration for Finance team".
 - **Environment:** The model run took a median of 40.7 s per report (max 120.7 s). The development laptop ran out of memory: swap reached 16 GB and only about 130 MB of disk was left. As a result, one report (H-241) timed out and fell back to the rules (still high risk). The demo will run on a different, larger laptop. On this one we freed space by clearing package caches, and we unload the model between runs.
 
+### Check: end-to-end replay of the demo with the model off
+- **What:** We replayed the demo scenario against a separate rules-only server and drove it through the API.
+- **Result:**
+  - The three finance emails linked into one campaign by their shared sender.
+  - The 9:41 call (H-202) raised a live help-desk alert.
+  - The action gateway refused a viewer's approval (403), an approval without a reason (403) and "approve all" (409), and executed a valid analyst approval.
+  - An analyst could lower risk with a reason.
+  - The audit chain verified across 27 entries.
+- **Problem found:** H-201 also raised the "do not reset MFA on this call" alert. H-201 is a *verified* employee reporting a call they received, not a live attacker on the line.
+- **Fix:** Live alerts now fire only for unverified callers, or when the caller's number matches the campaign. A test was added (35 tests pass).
+
+### Interrupted: evaluation `v2`
+- The `v2` run (story fields required) was stopped by the system partway through, because the development laptop ran critically low on memory. No `results/v2.json` was written, so there are no v2 numbers yet.
+- **Next:** re-run `v2` on the demo laptop, or here once memory is free, then record the linking result in this log.
+
 ### Next
 - **Team:** confirm or overturn the four provisional decisions.
 - **Team:** Pradyumna and Swathi each write about 10 held-out test cases using `data/testset/TEMPLATE.md`, without looking at the prompts or rules, so the evaluation is not tuned only on cases the builder wrote.

@@ -1,0 +1,5 @@
+{
+  "name": "Full day: all 31 reports",
+  "description": "Every seed report in time order: four campaigns, single attacks, hard negatives and edge cases.",
+  "events": "all"
+}

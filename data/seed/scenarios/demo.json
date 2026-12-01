@@ -1,0 +1,5 @@
+{
+  "name": "Demo: Finance MFA harvest",
+  "description": "The 3-minute demo story. Three channels, one campaign, and a live attack on the help desk at 9:41.",
+  "events": ["E-901", "H-901", "E-101", "E-102", "E-103", "H-201", "T-301", "H-202"]
+}

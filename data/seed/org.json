@@ -1,0 +1,32 @@
+{
+  "_note": "Fictional company. All people, domains, numbers and accounts are invented for the prototype.",
+  "company": "Northwind Logistics",
+  "domains": ["northwindlogistics.com"],
+  "tenant": "northwindlogistics.com",
+  "employees": [
+    {"id": "priya.shah", "name": "Priya Shah", "dept": "finance", "title": "Accounts Payable Lead", "phone": "+16175550101"},
+    {"id": "marcus.bell", "name": "Marcus Bell", "dept": "finance", "title": "Accounts Payable Clerk", "phone": "+16175550102"},
+    {"id": "elena.ruiz", "name": "Elena Ruiz", "dept": "finance", "title": "Controller", "phone": "+16175550103"},
+    {"id": "tom.okafor", "name": "Tom Okafor", "dept": "finance", "title": "Payroll Specialist", "phone": "+16175550104"},
+    {"id": "linda.park", "name": "Linda Park", "dept": "executive", "title": "Chief Financial Officer", "phone": "+16175550105"},
+    {"id": "grace.liu", "name": "Grace Liu", "dept": "hr", "title": "HR Generalist", "phone": "+16175550106"},
+    {"id": "daniel.kim", "name": "Daniel Kim", "dept": "operations", "title": "Dispatch Coordinator", "phone": "+16175550107"},
+    {"id": "sara.novak", "name": "Sara Novak", "dept": "operations", "title": "Fleet Manager", "phone": "+16175550108"},
+    {"id": "omar.haddad", "name": "Omar Haddad", "dept": "sales", "title": "Account Executive", "phone": "+16175550109"},
+    {"id": "ben.carter", "name": "Ben Carter", "dept": "it", "title": "Help Desk Agent", "phone": "+16175550110"},
+    {"id": "ava.thompson", "name": "Ava Thompson", "dept": "it", "title": "Help Desk Agent", "phone": "+16175550111"},
+    {"id": "raj.patel", "name": "Raj Patel", "dept": "security", "title": "SOC Analyst", "phone": "+16175550112"}
+  ],
+  "vendors": [
+    {"name": "Harbor Point Shipping", "domain": "harborpointshipping.com"},
+    {"name": "Bluegate Fuel", "domain": "bluegatefuel.com"},
+    {"name": "Summit Pallet Co", "domain": "summitpallet.com"},
+    {"name": "Ridgeway Tires", "domain": "ridgewaytires.com"}
+  ],
+  "brand_tokens": ["northwind", "harborpoint", "bluegate", "summitpallet", "ridgeway"],
+  "blocklist": {
+    "domains": ["fleettrack-renewals.com"],
+    "phones": [],
+    "accounts": []
+  }
+}

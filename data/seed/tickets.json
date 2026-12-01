@@ -1,0 +1,65 @@
+[
+  {
+    "id": "H-201", "created_at": "2026-12-08T09:20:00-05:00", "agent": "ben.carter", "contact_type": "phone",
+    "caller_name": "Marcus Bell", "caller_department": "finance", "caller_number": "+16175550102",
+    "verified": true, "verification": "callback to number on file", "category": "security concern",
+    "summary": "Employee reports suspicious call from someone claiming to be IT",
+    "notes": "Marcus (Finance) says he got a call a few minutes ago from a man saying he was from Northwind IT. The caller said Marcus's account had been flagged during the invoice portal migration and asked him to read back the MFA code that had just been sent to his phone. Marcus did not share it and hung up. Caller ID showed +1 617 555 0143."
+  },
+  {
+    "id": "H-202", "created_at": "2026-12-08T09:41:00-05:00", "agent": "ava.thompson", "contact_type": "phone",
+    "caller_name": "Priya Shah", "caller_department": "finance", "caller_number": "+16175550143",
+    "verified": false, "verification": "none: caller said she is travelling and cannot take a callback", "category": "MFA reset",
+    "summary": "Caller requests MFA reset to a new phone",
+    "notes": "Caller says she is Priya Shah in Finance. Says she lost her phone at the airport and urgently needs MFA moved to a new number so she can release invoices in the new invoice portal before 5 PM. Asked us to skip the callback because she is boarding."
+  },
+  {
+    "id": "H-211", "created_at": "2026-12-08T11:05:00-05:00", "agent": "ben.carter", "contact_type": "phone",
+    "caller_name": "Priya Shah", "caller_department": "finance", "caller_number": "+16175550101",
+    "verified": true, "verification": "callback to number on file", "category": "security concern",
+    "summary": "Employee reports pushy vendor call about bank change",
+    "notes": "Priya reports a call from a woman named Janet who said she was from Harbor Point Shipping. She pressed Priya to confirm their new bank account had been added before Friday's payment run. Priya says the number was +1 508 555 0199 and that it did not match the vendor contact number in the ERP."
+  },
+  {
+    "id": "H-221", "created_at": "2026-12-08T13:40:00-05:00", "agent": "ava.thompson", "contact_type": "phone",
+    "caller_name": "Daniel Kim", "caller_department": "operations", "caller_number": "+16175550107",
+    "verified": true, "verification": "known voice and callback", "category": "security concern",
+    "summary": "Employee called a refund number and was asked to install remote support software",
+    "notes": "Daniel received a FleetTrack Pro renewal email and called +1 888 555 0172 to cancel. The agent asked him to install a remote support app so they could process the refund. Daniel started the install and then stopped and called us. Laptop isolated pending review."
+  },
+  {
+    "id": "H-231", "created_at": "2026-12-08T14:55:00-05:00", "agent": "ben.carter", "contact_type": "walk-in",
+    "caller_name": "Omar Haddad", "caller_department": "sales", "caller_number": null,
+    "verified": true, "verification": "in person with badge", "category": "other",
+    "summary": "Odd call, few details",
+    "notes": "Omar says he had a strange call yesterday. Does not remember the number, who it claimed to be, or what they wanted."
+  },
+  {
+    "id": "H-241", "created_at": "2026-12-08T15:20:00-05:00", "agent": "ava.thompson", "contact_type": "phone",
+    "caller_name": "Grace Liu", "caller_department": "hr", "caller_number": "+16175550106",
+    "verified": true, "verification": "callback to number on file", "category": "security concern",
+    "summary": "Employee shared code and password with a caller claiming to be IT",
+    "notes": "Grace says a caller claiming to be from the IT Service Desk asked about her mailbox storage warning. She read out the code 482913 and said her password is Winter2026! before she realised it might be a scam. Password reset forced and sessions revoked. Caller ID was +1 617 555 0188."
+  },
+  {
+    "id": "H-901", "created_at": "2026-12-08T08:40:00-05:00", "agent": "ben.carter", "contact_type": "phone",
+    "caller_name": "Tom Okafor", "caller_department": "finance", "caller_number": "+16175550104",
+    "verified": true, "verification": "callback to number on file and manager confirmation", "category": "password reset",
+    "summary": "Forgotten password, standard reset",
+    "notes": "Tom forgot his password after vacation. Identity verified by calling back the number on file. Reset through the standard self-service link; no codes exchanged by phone."
+  },
+  {
+    "id": "H-902", "created_at": "2026-12-08T12:10:00-05:00", "agent": "ava.thompson", "contact_type": "chat",
+    "caller_name": "Sara Novak", "caller_department": "operations", "caller_number": null,
+    "verified": true, "verification": "signed-in chat", "category": "how-to",
+    "summary": "How do I report a phishing email?",
+    "notes": "Sara asked where the Report button is in Outlook on the web. Sent her the intranet guide."
+  },
+  {
+    "id": "H-903", "created_at": "2026-12-08T16:30:00-05:00", "agent": "ben.carter", "contact_type": "walk-in",
+    "caller_name": "Elena Ruiz", "caller_department": "finance", "caller_number": null,
+    "verified": true, "verification": "in person with badge and photo ID", "category": "MFA reset",
+    "summary": "New phone, MFA re-enrollment",
+    "notes": "Elena came to the IT desk with her new company phone. Identity checked in person. Re-enrolled the Authenticator app on the new device using the standard process."
+  }
+]

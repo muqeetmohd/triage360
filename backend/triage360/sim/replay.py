@@ -1,0 +1,79 @@
+"""Replay a scenario as if the reports were arriving live (Week 12: event-driven input).
+
+The simulated clock follows each report's own timestamp. Gaps are compressed by `speed`
+(simulated seconds per real second) and capped, so a morning plays in a minute or two.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from datetime import datetime
+from typing import Any
+
+from ..adapters import load_raw_records
+from ..config import SEED_DIR
+from ..engine import Engine
+
+MAX_GAP_S = 12.0
+
+
+def scenarios() -> dict[str, dict[str, Any]]:
+    out = {}
+    for f in sorted((SEED_DIR / "scenarios").glob("*.json")):
+        out[f.stem] = json.loads(f.read_text())
+    return out
+
+
+def _timestamp(raw: dict[str, Any]) -> datetime:
+    return datetime.fromisoformat(raw.get("received_at") or raw["created_at"])
+
+
+def events_for(name: str) -> list[dict[str, Any]]:
+    sc = scenarios()[name]
+    raws = load_raw_records()
+    ids = list(raws) if sc["events"] == "all" else sc["events"]
+    return sorted((raws[i] for i in ids), key=_timestamp)
+
+
+class Replayer:
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+        self.task: asyncio.Task | None = None
+        self.state: dict[str, Any] = {"running": False}
+
+    @property
+    def running(self) -> bool:
+        return bool(self.task and not self.task.done())
+
+    def start(self, name: str, speed: float = 60.0) -> dict[str, Any]:
+        if self.running:
+            raise RuntimeError("a replay is already running")
+        events = events_for(name)
+        self.state = {"running": True, "scenario": name, "total": len(events), "done": 0, "sim_time": None}
+        self.task = asyncio.create_task(self._run(events, speed))
+        return self.state
+
+    async def stop(self) -> None:
+        if self.task and not self.task.done():
+            self.task.cancel()
+        self.state["running"] = False
+        self.engine.bus.publish({"type": "replay", **self.state})
+
+    async def _run(self, events: list[dict[str, Any]], speed: float) -> None:
+        bus = self.engine.bus
+        try:
+            prev: datetime | None = None
+            for raw in events:
+                ts = _timestamp(raw)
+                if prev is not None:
+                    await asyncio.sleep(min(MAX_GAP_S, max(0.0, (ts - prev).total_seconds() / speed)))
+                prev = ts
+                self.state["sim_time"] = ts.isoformat()
+                bus.publish({"type": "clock", "sim_time": ts.isoformat(), "next": raw["id"]})
+                await self.engine.ingest(raw)
+                self.state["done"] += 1
+                bus.publish({"type": "replay", **self.state})
+        finally:
+            self.state["running"] = False
+            bus.publish({"type": "replay", **self.state})

@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import threading
 from datetime import UTC, datetime
 from typing import Any
 
@@ -66,6 +67,9 @@ def helpdesk_check(
             continue
         campaign_phones = {p for rid in c.report_ids if rid in reports for p in reports[rid].indicators.phone_numbers}
         shared = sorted(set(report.indicators.phone_numbers) & campaign_phones)
+        if report.indicators.caller_verified and not shared:
+            # a verified employee reporting a call is evidence for the linker, not a live call to warn about
+            continue
         same_group = bool(c.target_group and report.target_department == c.target_group)
         if shared or (same_group and risky_call):
             matched = (
@@ -99,6 +103,7 @@ class Engine:
         self._queue: asyncio.Queue[str] | None = None
         self._worker: asyncio.Task | None = None
         self.pending: set[str] = set()
+        self._relink_lock = threading.Lock()  # ingest and the model worker both relink, from different threads
 
     # ------------------------------------------------------------ lifecycle
 
@@ -206,6 +211,10 @@ class Engine:
     # ------------------------------------------------------------ campaigns
 
     def relink(self) -> list[Campaign]:
+        with self._relink_lock:
+            return self._relink()
+
+    def _relink(self) -> list[Campaign]:
         reports = self.store.reports()
         assessments = self.store.assessments()
         links = linker.find_links(reports, assessments, self.store.link_decisions())

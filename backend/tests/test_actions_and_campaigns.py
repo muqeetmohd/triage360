@@ -188,3 +188,12 @@ def test_routine_verified_ticket_raises_no_alert(reports):
     camps = linker.build_campaigns([reports[i] for i in ids], a, links)
     ticket = reports["H-901"]  # verified finance employee, ordinary password reset
     assert helpdesk_check(ticket, fast_assess(ticket), camps, reports) is None
+
+
+def test_verified_employee_reporting_a_call_is_not_a_live_alert(reports):
+    ids = ["E-101", "E-102", "E-103"]
+    a = _assess(reports, ids)
+    links = linker.find_links([reports[i] for i in ids], a, embedder=lambda t: [[1.0]] * len(t))
+    camps = linker.build_campaigns([reports[i] for i in ids], a, links)
+    report = reports["H-201"]  # Marcus (verified) reports that someone asked him for his code
+    assert helpdesk_check(report, fast_assess(report), camps, reports) is None

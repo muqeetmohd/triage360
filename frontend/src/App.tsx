@@ -6,7 +6,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import AuditPage from '@/pages/audit'
 import CampaignDetailPage from '@/pages/campaign-detail'
 import CampaignsPage from '@/pages/campaigns'
-import EvaluationPage from '@/pages/evaluation'
 import HelpdeskPage from '@/pages/helpdesk'
 import NotFoundPage from '@/pages/not-found'
 import OverviewPage from '@/pages/overview'
@@ -16,6 +15,7 @@ import ReportsPage from '@/pages/reports'
 
 // React Flow is the heaviest dependency: load it only when the page is opened
 const ArchitecturePage = lazy(() => import('@/pages/architecture'))
+const EvaluationPage = lazy(() => import('@/pages/evaluation'))
 
 export default function App() {
   return (
@@ -35,7 +35,14 @@ export default function App() {
             </Suspense>
           }
         />
-        <Route path="evaluation" element={<EvaluationPage />} />
+        <Route
+          path="evaluation"
+          element={
+            <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+              <EvaluationPage />
+            </Suspense>
+          }
+        />
         <Route path="audit" element={<AuditPage />} />
         <Route path="process-log" element={<ProcessLogPage />} />
         <Route path="*" element={<NotFoundPage />} />

@@ -56,7 +56,7 @@ Settings (environment variables):
 
 ```bash
 cd backend
-uv run pytest                                              # 34 unit tests, no model needed
+uv run pytest                                              # 35 unit tests, no model needed
 uv run python -m triage360.eval.run --tag v1               # full evaluation with the model (~15 min)
 uv run python -m triage360.eval.run --tag v1-rules-only --provider off   # baseline
 ```

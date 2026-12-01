@@ -42,6 +42,8 @@ Settings (environment variables):
 | `LLM_PROVIDER` | `ollama` | `ollama`, `anthropic` (needs instructor approval) or `off` (rules only) |
 | `OLLAMA_MODEL` | `qwen3:8b` | Local model |
 | `OLLAMA_THINK` | `1` | Thinking on: much better on help-desk tickets, about 5× slower |
+| `LLM_PROVIDER=recorded` | | Replays the model's saved answers from `RECORDED_RESULTS` (default `results/v1.json`). Use it for demos on a machine that can't run the model, or as a fallback on the day. Clearly labelled in the UI. |
+| `EMBEDDINGS` | `1` | `0` turns off story-link embeddings (exact-indicator links only) |
 
 ## Demo (about 3 minutes)
 
@@ -56,7 +58,7 @@ Settings (environment variables):
 
 ```bash
 cd backend
-uv run pytest                                              # 35 unit tests, no model needed
+uv run pytest                                              # 37 unit tests, no model needed
 uv run python -m triage360.eval.run --tag v1               # full evaluation with the model (~15 min)
 uv run python -m triage360.eval.run --tag v1-rules-only --provider off   # baseline
 ```

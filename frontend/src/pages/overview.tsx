@@ -117,7 +117,8 @@ function ModelSwitchCard() {
   const { data: health } = useQuery({ queryKey: ['health'], queryFn: api.health })
   const on = health?.provider !== 'off'
   const change = useMutation({
-    mutationFn: (provider: 'ollama' | 'off') => api.setProvider({ actor: me.actor, role: me.role, provider }),
+    mutationFn: (provider: 'ollama' | 'anthropic' | 'off' | 'recorded') =>
+      api.setProvider({ actor: me.actor, role: me.role, provider }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ['health'] })
       toast(r.provider === 'off' ? 'Model switched off' : 'Model switched on', {
@@ -139,7 +140,9 @@ function ModelSwitchCard() {
           <Switch
             checked={on}
             disabled={change.isPending || !health}
-            onCheckedChange={(v) => change.mutate(v ? 'ollama' : 'off')}
+            onCheckedChange={(v) =>
+              change.mutate(v ? ((health?.default_provider ?? 'ollama') as 'ollama' | 'anthropic' | 'recorded') : 'off')
+            }
             aria-label="Language model on or off"
           />
         </CardAction>

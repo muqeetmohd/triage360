@@ -197,3 +197,12 @@ def test_verified_employee_reporting_a_call_is_not_a_live_alert(reports):
     camps = linker.build_campaigns([reports[i] for i in ids], a, links)
     report = reports["H-201"]  # Marcus (verified) reports that someone asked him for his code
     assert helpdesk_check(report, fast_assess(report), camps, reports) is None
+
+
+def test_verified_reporter_with_shared_number_is_not_a_live_alert(reports):
+    ids = ["E-111", "E-112"]  # vendor bank-change emails carry the number +1 508 555 0199
+    a = _assess(reports, ids)
+    links = linker.find_links([reports[i] for i in ids], a, embedder=lambda t: [[1.0]] * len(t))
+    camps = linker.build_campaigns([reports[i] for i in ids], a, links)
+    report = reports["H-211"]  # Priya (verified) reports a call from that same number
+    assert helpdesk_check(report, fast_assess(report), camps, reports) is None

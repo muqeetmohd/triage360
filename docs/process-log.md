@@ -110,6 +110,16 @@ Each entry covers: **what** changed or was decided, **why**, the **trade-off**, 
 - The `v2` run (story fields required) was stopped by the system partway through, because the development laptop ran critically low on memory. No `results/v2.json` was written, so there are no v2 numbers yet.
 - **Next:** re-run `v2` on the demo laptop, or here once memory is free, then record the linking result in this log.
 
+### Decision: no model runs on the development laptop; add a recorded-output mode
+- **What:** `LLM_PROVIDER=recorded` replays the answers the real model gave in an evaluation run (`results/v1.json`). `EMBEDDINGS=0` turns off story-link embeddings.
+- **Why:** Running the model here exhausted memory. Recorded output lets the UI be built and reviewed with genuine model answers, and gives the team a demo fallback if the model or laptop fails on the day (the handbook asks for a fallback demo).
+- **Trade-off:** Recorded answers are fixed. A report the model never saw falls back to the rules, exactly like an outage. The UI labels the mode as "recorded model output".
+- **Check:** Full-day replay (31 reports) in recorded mode, with no model loaded:
+  - 5 campaigns formed;
+  - 3 live help-desk alerts fired;
+  - without story embeddings, C1 split into an email campaign and a call campaign; Teams message T-301 was not linked.
+- **Fix found in this check:** Verified employees reporting a call whose number matched a campaign (H-211, H-221) still got the "don't reset MFA on this call" alert. Live alerts now never fire for verified callers. A test was added (37 tests pass).
+
 ### Next
 - **Team:** confirm or overturn the four provisional decisions.
 - **Team:** Pradyumna and Swathi each write about 10 held-out test cases using `data/testset/TEMPLATE.md`, without looking at the prompts or rules, so the evaluation is not tuned only on cases the builder wrote.

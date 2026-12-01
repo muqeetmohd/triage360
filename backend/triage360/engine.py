@@ -61,15 +61,15 @@ def helpdesk_check(
     """Real-time check on a new help-desk ticket against active campaigns. Rules and indicators only."""
     if report.channel != Channel.helpdesk:
         return None
+    if report.indicators.caller_verified:
+        # a verified employee reporting a call is evidence for the linker, not a live caller to warn about
+        return None
     risky_call = any(h.rule_id in ("R05", "R06", "R07", "R14") for h in fast.rules.hits)
     for c in campaigns:
         if c.status != "active":
             continue
         campaign_phones = {p for rid in c.report_ids if rid in reports for p in reports[rid].indicators.phone_numbers}
         shared = sorted(set(report.indicators.phone_numbers) & campaign_phones)
-        if report.indicators.caller_verified and not shared:
-            # a verified employee reporting a call is evidence for the linker, not a live call to warn about
-            continue
         same_group = bool(c.target_group and report.target_department == c.target_group)
         if shared or (same_group and risky_call):
             matched = (

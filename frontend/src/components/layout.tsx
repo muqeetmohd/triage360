@@ -204,7 +204,7 @@ function SystemStatus({ connected }: { connected: boolean }) {
   const { data } = useQuery({ queryKey: ['health'], queryFn: api.health, refetchInterval: 15000 })
   const replay = (data?.replay ?? {}) as { running?: boolean; sim_time?: string }
   const sim = replay.sim_time
-  const modelOk = data && (data.provider === 'off' || data.ollama_reachable)
+  const modelOk = data && (data.provider === 'off' || data.provider === 'recorded' || data.ollama_reachable)
   return (
     <div className="flex items-center gap-2 text-xs">
       {replay.running && sim && (
@@ -222,7 +222,7 @@ function SystemStatus({ connected }: { connected: boolean }) {
         <TooltipTrigger asChild>
           <Badge variant="outline" className="hidden gap-1.5 font-normal sm:inline-flex">
             <span className={cn('size-1.5 rounded-full', modelOk ? 'bg-risk-low' : 'bg-risk-critical')} />
-            {data ? (data.provider === 'off' ? 'model off' : data.model) : '…'}
+            {data ? (data.provider === 'off' ? 'model off' : data.provider === 'recorded' ? 'recorded model output' : data.model) : '…'}
           </Badge>
         </TooltipTrigger>
         <TooltipContent>

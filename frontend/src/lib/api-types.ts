@@ -567,6 +567,8 @@ export interface components {
         Health: {
             /** Provider */
             provider: string;
+            /** Default Provider */
+            default_provider: string;
             /** Model */
             model: string | null;
             /** Embed Model */
@@ -628,25 +630,13 @@ export interface components {
              * @description What the report describes, in one or two sentences
              */
             summary: string;
-            /**
-             * Claimed Identity
-             * @description Who the sender or caller claims to be
-             */
+            /** Claimed Identity */
             claimed_identity: string | null;
-            /**
-             * Requested Action
-             * @description What the target is being asked to do
-             */
+            /** Requested Action */
             requested_action: string | null;
-            /**
-             * Pretext
-             * @description The cover story the attacker uses, at most 8 words (e.g. 'new invoice portal rollout')
-             */
+            /** Pretext */
             pretext: string | null;
-            /**
-             * Targeted Group
-             * @description Department or team being targeted, if any
-             */
+            /** Targeted Group */
             targeted_group: string | null;
             /** Red Flags */
             red_flags: components["schemas"]["RedFlag"][];
@@ -746,7 +736,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "ollama" | "anthropic" | "off";
+            provider: "ollama" | "anthropic" | "off" | "recorded";
         };
         /** RedFlag */
         RedFlag: {

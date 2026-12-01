@@ -34,8 +34,8 @@ INTENT_LABEL = {
     "callback_phishing": "callback phishing",
     "malware_delivery": "malware delivery",
     "impersonation": "impersonation",
-    "benign": "activity",
-    "unclear": "activity",
+    "benign": "campaign",
+    "unclear": "campaign",
 }
 
 Embedder = Callable[[list[str]], list[list[float]]]
@@ -166,7 +166,8 @@ def build_campaigns(reports: list[Report], assessments: dict[str, Assessment], l
         intent = max(set(intents), key=intents.count) if intents else "unclear"
         groups_seen = [g for r, a in zip(member_reports, member_assess, strict=True) if (g := _dept(r, a))]
         group = max(set(groups_seen), key=groups_seen.count) if groups_seen else None
-        name = f"{group.title() + ' ' if group else ''}{INTENT_LABEL[intent]}".strip()
+        label = {"hr": "HR", "it": "IT"}.get(group or "", (group or "").title())
+        name = f"{label} {INTENT_LABEL[intent]}".strip()
         name = name[0].upper() + name[1:]
 
         member_set = set(members)

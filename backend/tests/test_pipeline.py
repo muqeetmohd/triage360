@@ -141,3 +141,21 @@ def test_schema_is_flat_for_structured_output():
 
     flat = inline_refs(LLMAssessment.model_json_schema())
     assert "$defs" not in flat and "$ref" not in str(flat)
+
+
+def test_recorded_provider_replays_saved_answers(reports, tmp_path, monkeypatch):
+    import json
+
+    from triage360.pipeline import llm
+
+    saved = {"assessments": {"H-201": {"llm": answer(intent="credential_harvest", suggested_risk="high")}}}
+    f = tmp_path / "rec.json"
+    f.write_text(json.dumps(saved))
+    monkeypatch.setattr(llm, "REPO_DIR", tmp_path)
+    monkeypatch.setattr(llm.settings, "recorded_delay_s", 0)
+    rec = llm.RecordedProvider("rec.json")
+    a = triage(reports["H-201"], rec)
+    assert a.final_risk == Risk.high and a.llm_status == "ok"
+    # a report it never saw falls back to the rules, like an outage
+    b = triage(reports["E-101"], rec)
+    assert b.llm is None and b.status == "manual_queue"

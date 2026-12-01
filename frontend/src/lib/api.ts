@@ -197,7 +197,7 @@ export const api = {
   decideAction: (id: string, body: ActorBody & { decision: 'approve' | 'reject'; reason: string }) =>
     post<ProposedAction>(`/api/actions/${encodeURIComponent(id)}/decision`, body),
   bulkApprove: (body: ActorBody & { action_ids: string[] }) => post<unknown>('/api/actions/bulk-approve', body),
-  setProvider: (body: ActorBody & { provider: 'ollama' | 'anthropic' | 'off' }) =>
+  setProvider: (body: ActorBody & { provider: 'ollama' | 'anthropic' | 'off' | 'recorded' }) =>
     request<{ provider: string }>('/api/settings/provider', { method: 'PUT', body: JSON.stringify(body) }),
   alerts: () => request<HelpdeskAlert[]>('/api/helpdesk/alerts'),
   broadcasts: () => request<{ action_id: string; message: string; by: string; at: string }[]>('/api/helpdesk/broadcasts'),

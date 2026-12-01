@@ -26,6 +26,7 @@ from ..config import DOCS_DIR, FRONTEND_DIST, PROVIDERS, RESULTS_DIR, settings
 from ..domain.models import Assessment, Campaign, ProposedAction, Report, Risk, RiskChange, RiskLevel
 from ..engine import Engine
 from ..pipeline import gateway
+from ..pipeline.llm import get_provider
 from ..sim.replay import Replayer, scenarios
 from ..store import Store
 
@@ -87,6 +88,7 @@ class CampaignDetail(Model):
 
 class Health(Model):
     provider: str
+    default_provider: str
     model: str | None
     embed_model: str
     thinking: bool
@@ -119,7 +121,7 @@ class BulkRequest(Actor):
 
 
 class ProviderChange(Actor):
-    provider: Literal["ollama", "anthropic", "off"]
+    provider: Literal["ollama", "anthropic", "off", "recorded"]
 
 
 class ReplayRequest(Model):
@@ -172,12 +174,13 @@ async def health() -> Health:
     except httpx.HTTPError:
         pass
     provider = S.engine.provider_name or settings.llm_provider
-    model = {"ollama": settings.ollama_model, "anthropic": settings.anthropic_model}.get(provider)
+    model = get_provider(provider).model
     return Health(
         provider=provider,
+        default_provider=settings.llm_provider if settings.llm_provider != "off" else "ollama",
         model=model,
-        embed_model=settings.embed_model,
-        thinking=settings.ollama_think,
+        embed_model=settings.embed_model if settings.embeddings else "off",
+        thinking=settings.ollama_think and provider == "ollama",
         ollama_reachable=reachable,
         pending_model=len(S.engine.pending),
         replay=S.replayer.state,

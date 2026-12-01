@@ -4,6 +4,7 @@
   ollama    -> local model through Ollama (default; no data leaves the machine)
   anthropic -> Claude API (only once the instructor has approved an external model)
   off       -> no model; rules only, everything goes to the manual queue
+  recorded  -> replays the model's answers saved in an evaluation run (demo fallback, no model needed)
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ RESULTS_DIR = REPO_DIR / "results"
 DOCS_DIR = REPO_DIR / "docs"
 FRONTEND_DIST = REPO_DIR / "frontend" / "dist"
 
-PROVIDERS = ("ollama", "anthropic", "off")
+PROVIDERS = ("ollama", "anthropic", "off", "recorded")
 
 
 @dataclass
@@ -33,6 +34,11 @@ class Settings:
     ollama_think: bool = field(default_factory=lambda: os.getenv("OLLAMA_THINK", "1") == "1")
     embed_model: str = field(default_factory=lambda: os.getenv("EMBED_MODEL", "nomic-embed-text"))
     anthropic_model: str = field(default_factory=lambda: os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5"))
+    # recorded mode: which evaluation run to replay, and a delay so the UI still shows "model reading"
+    recorded_results: str = field(default_factory=lambda: os.getenv("RECORDED_RESULTS", "results/v1.json"))
+    recorded_delay_s: float = field(default_factory=lambda: float(os.getenv("RECORDED_DELAY_S", "2")))
+    # story-link embeddings use a small local model; EMBEDDINGS=0 turns them off (exact-indicator links only)
+    embeddings: bool = field(default_factory=lambda: os.getenv("EMBEDDINGS", "1") == "1")
     llm_timeout_s: float = field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT_S", "180")))
     db_path: Path = field(
         default_factory=lambda: Path(os.getenv("DB_PATH", str(BACKEND_DIR / "var" / "triage360.sqlite3")))
@@ -44,7 +50,11 @@ class Settings:
 
     @property
     def model_name(self) -> str | None:
-        return {"ollama": self.ollama_model, "anthropic": self.anthropic_model}.get(self.llm_provider)
+        return {
+            "ollama": self.ollama_model,
+            "anthropic": self.anthropic_model,
+            "recorded": f"recorded output ({Path(self.recorded_results).stem})",
+        }.get(self.llm_provider)
 
 
 settings = Settings()

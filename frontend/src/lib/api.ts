@@ -143,6 +143,88 @@ export interface HelpdeskAlert {
   ts: string
 }
 
+export interface LiveLine {
+  seq: number
+  text: string
+  source: 'speech' | 'typed'
+  at: string
+  stt_ms: number | null
+}
+export interface LiveCall {
+  id: string
+  agent: string
+  caller_number: string
+  claimed: { id: string; name: string; dept: string } | null
+  sim_time: string
+  started_at: string
+  lines: LiveLine[]
+  hits: RuleHit[]
+  risk: RiskLabel
+  alert: (HelpdeskAlert & LiveAlertTiming) | null
+  outcome: 'refused' | 'escalated' | 'completed' | null
+  ended_at: string | null
+}
+export interface LiveAlertTiming {
+  call_id?: string
+  line_seq?: number
+  stt_ms?: number | null
+  check_ms?: number
+  client_chunk_end?: number | null
+  seconds_into_call?: number
+  evidence?: string[]
+}
+export interface LineResult {
+  line: LiveLine | null
+  hits?: RuleHit[]
+  risk?: RiskLabel
+  alert?: (HelpdeskAlert & LiveAlertTiming) | null
+}
+
+export interface Kpis {
+  reports: { total: number; by_channel: Record<string, number>; by_status: Record<string, number> }
+  campaigns: {
+    total: number
+    critical: number
+    cross_channel: number
+    rows: {
+      id: string
+      name: string
+      risk: RiskLabel
+      reports: number
+      channels: Channel[]
+      minutes_to_campaign: number | null
+      minutes_to_cross_channel: number | null
+    }[]
+  }
+  helpdesk: {
+    alerts: number
+    live_calls: number
+    live_calls_warned: number
+    live_calls_refused: number
+    latest_live_alert: {
+      call_id: string
+      stt_ms: number | null
+      check_ms: number
+      seconds_into_call: number
+      matched_on: string
+    } | null
+  }
+  humans: {
+    actions_approved: number
+    actions_rejected: number
+    unsafe_requests_refused: number
+    risk_overrides: number
+    links_confirmed: number
+    links_rejected: number
+  }
+  safety: { injection_blocked: string[] }
+  audit: { ok: boolean; entries: number }
+  estimates: {
+    analyst_minutes_saved: number
+    assumptions: Record<string, { value: number; label: string; basis: string }>
+  }
+}
+
 export interface Scenario {
   name: string
   description: string
@@ -205,6 +287,7 @@ export const api = {
   startReplay: (scenario: string, speed: number) =>
     post<Record<string, unknown>>('/api/replay', { scenario, speed, reset: true }),
   stopReplay: () => post<Record<string, unknown>>('/api/replay/stop'),
+  inject: (id: string) => post<{ id: string; at: string }>('/api/replay/inject', { id }),
   reset: () => post<{ ok: boolean }>('/api/reset'),
   architecture: () => request<ArchGraph>('/api/architecture'),
   evalRuns: () => request<EvalSummary[]>('/api/eval'),
@@ -212,4 +295,29 @@ export const api = {
   audit: () => request<AuditEntry[]>('/api/audit'),
   verifyAudit: () => request<ChainCheck>('/api/audit/verify'),
   processLog: () => request<{ markdown: string }>('/api/docs/process-log'),
+  kpis: () => request<Kpis>('/api/kpis'),
+  sttStatus: () => request<{ installed: boolean; loaded: boolean; model: string }>('/api/stt'),
+  sttWarmup: () => post<{ seconds: number; model: string }>('/api/stt/warmup'),
+  currentCall: () => request<LiveCall | null>('/api/calls/current'),
+  startCall: (body: { agent?: string; caller_number?: string; claimed_name?: string }) =>
+    post<LiveCall>('/api/calls', body),
+  callText: (id: string, text: string) => post<LineResult>(`/api/calls/${encodeURIComponent(id)}/text`, { text }),
+  callAudio: async (id: string, pcm: Int16Array, sampleRate: number, chunkEnd: number): Promise<LineResult> => {
+    const res = await fetch(`/api/calls/${encodeURIComponent(id)}/audio`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'x-sample-rate': String(sampleRate),
+        'x-chunk-end': String(chunkEnd),
+      },
+      body: new Blob([pcm.slice().buffer as ArrayBuffer]),
+    })
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({ detail: res.statusText }))
+      throw new ApiError(res.status, typeof body.detail === 'string' ? body.detail : res.statusText)
+    }
+    return res.json() as Promise<LineResult>
+  },
+  endCall: (id: string, outcome: 'refused' | 'escalated' | 'completed') =>
+    post<LiveCall>(`/api/calls/${encodeURIComponent(id)}/end`, { outcome }),
 }

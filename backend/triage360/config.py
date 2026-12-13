@@ -2,7 +2,7 @@
 
 `LLM_PROVIDER` is the one switch for the language model:
   ollama    -> local model through Ollama (default; no data leaves the machine)
-  anthropic -> Claude API (only once the instructor has approved an external model)
+  anthropic -> Claude API (approved by the instructor); needs ANTHROPIC_API_KEY
   off       -> no model; rules only, everything goes to the manual queue
   recorded  -> replays the model's answers saved in an evaluation run (demo fallback, no model needed)
 """
@@ -33,12 +33,18 @@ class Settings:
     # Thinking makes the local model much better at judging help-desk tickets, at ~5x the latency.
     ollama_think: bool = field(default_factory=lambda: os.getenv("OLLAMA_THINK", "1") == "1")
     embed_model: str = field(default_factory=lambda: os.getenv("EMBED_MODEL", "nomic-embed-text"))
-    anthropic_model: str = field(default_factory=lambda: os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5"))
+    anthropic_model: str = field(default_factory=lambda: os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5"))
+    # how hard Claude thinks: low | medium | high (Opus 5.5 defaults to medium; triage is short, so medium is plenty)
+    anthropic_effort: str = field(default_factory=lambda: os.getenv("ANTHROPIC_EFFORT", "medium"))
     # recorded mode: which evaluation run to replay, and a delay so the UI still shows "model reading"
     recorded_results: str = field(default_factory=lambda: os.getenv("RECORDED_RESULTS", "results/v1.json"))
     recorded_delay_s: float = field(default_factory=lambda: float(os.getenv("RECORDED_DELAY_S", "2")))
     # story-link embeddings use a small local model; EMBEDDINGS=0 turns them off (exact-indicator links only)
     embeddings: bool = field(default_factory=lambda: os.getenv("EMBEDDINGS", "1") == "1")
+    # live calls: local Whisper model for speech-to-text (base.en ~150 MB; small.en is more accurate, slower)
+    whisper_model: str = field(default_factory=lambda: os.getenv("WHISPER_MODEL", "base.en"))
+    # what the UI calls the model; the exact model version is still recorded in every assessment and the audit log
+    model_label: str = field(default_factory=lambda: os.getenv("MODEL_LABEL", "Triage360 AI"))
     llm_timeout_s: float = field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT_S", "180")))
     db_path: Path = field(
         default_factory=lambda: Path(os.getenv("DB_PATH", str(BACKEND_DIR / "var" / "triage360.sqlite3")))

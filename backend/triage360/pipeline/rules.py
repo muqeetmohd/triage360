@@ -31,9 +31,18 @@ def _sentences(text: str, skip_negated: bool) -> list[str]:
 
 
 def _first_match(pattern: re.Pattern[str], text: str, skip_negated: bool) -> str | None:
-    for s in _sentences(text, skip_negated):
-        m = pattern.search(s)
-        if m:
+    """First match, ignoring matches whose own clause is negated.
+
+    Only the clause around the match is checked, not the whole sentence, so spoken run-ons like
+    "I can't get my codes, so please move my MFA" still match while
+    "IT will never ask you to read back a code" does not.
+    """
+    for s in _sentences(text, skip_negated=False):
+        for m in pattern.finditer(s):
+            if skip_negated:
+                clause_start = max(s.rfind(c, 0, m.start()) for c in ",;:") + 1
+                if _NEGATION.search(s[clause_start : m.end()]):
+                    continue
             return _clip(s, m)
     return None
 
@@ -65,10 +74,13 @@ P_CRED_ASK = re.compile(
     r"|\bverify (?:your|my) (?:account|identity)\b|\bverify now\b|\bconfirm your identity\b"
     r"|\bapprove the (?:sign-in|sign in|login)\b"
 )
+# spoken variants matter for live calls: speech-to-text writes "M.F.A.", "two-factor", "multi factor"
+_MFA_WORD = r"(?:mfa|m\.f\.a\.?|authenticator|2fa|two[- ]factor|multi[- ]?factor)"
 P_MFA_RESET = re.compile(
-    r"(?i)\b(?:reset|move|moved|moving|transfer|change|switch)\w*\b[^.!?\n]{0,40}"
-    r"\b(?:mfa|authenticator|2fa|multi-factor)\b"
-    r"|\b(?:mfa|authenticator|2fa)\b[^.!?\n]{0,20}\b(?:moved|reset|transferred|changed)\b"
+    r"(?i)\b(?:reset|move|moved|moving|transfer|change|switch|put)\w*\b[^.!?\n]{0,40}"
+    rf"(?<!\w){_MFA_WORD}(?!\w)"
+    rf"|(?<!\w){_MFA_WORD}(?!\w)[^.!?\n]{{0,30}}"
+    r"\b(?:moved|reset|transferred|changed|on (?:my|a|the) new (?:phone|number))\b"
 )
 P_PAYMENT = re.compile(
     r"(?i)\b(bank(?:ing)? (?:details|account|information)|new bank|remittance details|wire (?:transfer|of)"
@@ -82,7 +94,9 @@ P_URGENCY = re.compile(
 P_CALL = re.compile(r"(?i)\bcall\b")
 P_SECRECY = re.compile(
     r"(?i)(keep (?:this|it) (?:between us|confidential|quiet)|between us\b|\bdon'?t (?:loop in|tell|mention)"
-    r"|\bdo not (?:loop in|tell|mention)|skip the callback|cannot take a callback|\bemail only\b)"
+    r"|\bdo not (?:loop in|tell|mention)|\bemail only\b"
+    r"|skip (?:the )?call ?-?back|(?:can'?t|cannot|can not) (?:do|take|get|answer) (?:a |the |your )?call ?-?back"
+    r"|\bno call ?-?backs?\b|don'?t (?:need to )?call me back|without (?:a |the )?call ?-?back)"
 )
 P_DISCLOSED = re.compile(
     r"(?i)\b(?:she|he|they|i|employee|user)\s+(?:read (?:out|back)|shared|gave|provided|entered|typed)\b"

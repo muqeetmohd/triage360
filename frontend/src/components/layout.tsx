@@ -15,6 +15,7 @@ import {
   ShieldHalf,
   Sun,
   Workflow,
+  MonitorPlay,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { createContext, useContext } from 'react'
@@ -61,6 +62,7 @@ const NAV = [
   {
     label: 'Operate',
     items: [
+      { to: '/command', label: 'Command Center', icon: MonitorPlay },
       { to: '/', label: 'Overview', icon: LayoutDashboard },
       { to: '/reports', label: 'Reports', icon: Inbox, badge: 'manual' as const },
       { to: '/campaigns', label: 'Campaigns', icon: Workflow, badge: 'campaigns' as const },
@@ -222,7 +224,7 @@ function SystemStatus({ connected }: { connected: boolean }) {
         <TooltipTrigger asChild>
           <Badge variant="outline" className="hidden gap-1.5 font-normal sm:inline-flex">
             <span className={cn('size-1.5 rounded-full', modelOk ? 'bg-risk-low' : 'bg-risk-critical')} />
-            {data ? (data.provider === 'off' ? 'model off' : data.provider === 'recorded' ? 'recorded model output' : data.model) : '…'}
+            {data ? (data.provider === 'off' ? 'model off' : data.model_label) : '…'}
           </Badge>
         </TooltipTrigger>
         <TooltipContent>

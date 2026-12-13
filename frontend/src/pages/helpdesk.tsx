@@ -3,6 +3,7 @@ import { BellRing, PhoneIncoming, Siren } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { PageHeader, RiskBadge, StatusBadge, fmtTime, personName } from '@/components/bits'
+import { LiveCallPanel } from '@/components/live-call'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -22,6 +23,11 @@ export default function HelpdeskPage() {
         title="Help-desk console"
         description="What a help-desk agent sees. Each new ticket is checked against active campaigns the moment it is logged."
       />
+      <Card>
+        <CardContent className="h-[min(560px,70vh)]">
+          <LiveCallPanel />
+        </CardContent>
+      </Card>
       {(broadcasts.data ?? []).map((b) => (
         <Alert key={b.action_id} className="border-primary/40 bg-primary/5">
           <BellRing />

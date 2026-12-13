@@ -171,3 +171,17 @@
 .prose-log td { @apply border px-3 py-2 align-top; }
 .prose-log blockquote { @apply my-4 border-l-4 pl-4 text-muted-foreground; }
 .prose-log a { @apply text-primary underline underline-offset-4; }
+
+/* Command Center: a stage flashes when a report passes through it */
+@keyframes t360-flash {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 0%, transparent); }
+  25% { box-shadow: 0 0 0 5px color-mix(in oklch, var(--primary) 28%, transparent); }
+  100% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 0%, transparent); }
+}
+.t360-flash { animation: t360-flash 1.2s ease-out; }
+
+/* Architecture, live: an arrow "runs" into a box, and the box pops, when a report reaches it */
+@keyframes t360-run { from { stroke-dasharray: 0 700; } to { stroke-dasharray: 700 0; } }
+.t360-edge-run { animation: t360-run 0.7s ease-out; }
+@keyframes t360-pop { 0% { transform: scale(1); } 35% { transform: scale(1.045); } 100% { transform: scale(1); } }
+.t360-node-pop { animation: t360-pop 0.6s ease-out; }

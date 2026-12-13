@@ -1,0 +1,17 @@
+{
+  "name": "Demo (live call): Finance MFA harvest",
+  "description": "The demo story without the 9:41 ticket. A normal call at 9:36 (no warning), then the attacker calls live at 9:41 and Triage360 warns the help desk while they are still talking.",
+  "events": [
+    "E-901",
+    "H-901",
+    "E-101",
+    "E-102",
+    "E-103",
+    "H-201",
+    "T-301"
+  ],
+  "live_call_times": [
+    "2026-12-08T09:36:00-05:00",
+    "2026-12-08T09:41:00-05:00"
+  ]
+}

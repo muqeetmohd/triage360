@@ -64,7 +64,10 @@ def helpdesk_check(
     if report.indicators.caller_verified:
         # a verified employee reporting a call is evidence for the linker, not a live caller to warn about
         return None
-    risky_call = any(h.rule_id in ("R05", "R06", "R07", "R14") for h in fast.rules.hits)
+    # every unverified call trips R07, so on its own that proves nothing: the caller must also *ask*
+    # for something risky (a code, an MFA move, skipping a check). That is the moment to warn.
+    triggers = [h for h in fast.rules.hits if h.rule_id in ("R05", "R06", "R14")]
+    risky_call = bool(triggers)
     for c in campaigns:
         if c.status != "active":
             continue
@@ -91,6 +94,7 @@ def helpdesk_check(
                     f"Verify by calling back the number on file for {who}, and escalate to the SOC."
                 ),
                 "ts": report.received_at.isoformat(),
+                "evidence": [h.evidence for h in triggers],
             }
     return None
 
@@ -124,7 +128,8 @@ class Engine:
 
     # ------------------------------------------------------------ ingest (real-time path)
 
-    async def ingest(self, raw: dict[str, Any]) -> Report:
+    async def ingest(self, raw: dict[str, Any], live_checked: bool = False) -> Report:
+        """Real-time path. `live_checked`: a live call already ran the help-desk check line by line."""
         report = to_report(raw)
         fast = fast_assess(report)
         self.store.put_report(report)
@@ -147,7 +152,7 @@ class Engine:
         )
 
         reports = {r.id: r for r in self.store.reports()}
-        alert = helpdesk_check(report, fast, self.store.campaigns(), reports)
+        alert = None if live_checked else helpdesk_check(report, fast, self.store.campaigns(), reports)
         if alert:
             self.store.put_alert(alert["id"], alert["ts"], alert)
             audit.append(self.store, "system", "helpdesk.alert", report.id, alert)

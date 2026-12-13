@@ -148,7 +148,7 @@ function ModelSwitchCard() {
         </CardAction>
       </CardHeader>
       <CardContent className="text-sm text-muted-foreground">
-        {on ? `On: ${health?.model ?? '…'}${health?.thinking ? ' (thinking)' : ''}` : 'Off: rules only'}
+        {on ? `On: ${health?.model_label ?? '…'}` : 'Off: rules only'}
         {me.role !== 'analyst' && <span className="block text-xs">Only an analyst can change this.</span>}
       </CardContent>
     </Card>

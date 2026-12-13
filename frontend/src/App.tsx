@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import AuditPage from '@/pages/audit'
 import CampaignDetailPage from '@/pages/campaign-detail'
 import CampaignsPage from '@/pages/campaigns'
+import CommandPage from '@/pages/command'
 import HelpdeskPage from '@/pages/helpdesk'
 import NotFoundPage from '@/pages/not-found'
 import OverviewPage from '@/pages/overview'
@@ -20,6 +21,8 @@ const EvaluationPage = lazy(() => import('@/pages/evaluation'))
 export default function App() {
   return (
     <Routes>
+      {/* full-screen projector view: no sidebar */}
+      <Route path="command" element={<CommandPage />} />
       <Route element={<Layout />}>
         <Route index element={<OverviewPage />} />
         <Route path="reports" element={<ReportsPage />} />

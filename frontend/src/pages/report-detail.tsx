@@ -298,7 +298,7 @@ export default function ReportDetailPage() {
             <CardHeader>
               <CardTitle>Model assessment</CardTitle>
               <CardDescription>
-                {llm ? `${a.model} · ${a.llm_status === 'retried_ok' ? 'valid after one retry' : 'schema valid'}` : a.llm_status === 'pending' ? 'The model is still reading this report.' : `No model output (${a.llm_status}).`}
+                {llm ? `AI model · ${a.llm_status === 'retried_ok' ? 'valid after one retry' : 'schema valid'}` : a.llm_status === 'pending' ? 'The model is still reading this report.' : `No model output (${a.llm_status}).`}
               </CardDescription>
             </CardHeader>
             {llm && (

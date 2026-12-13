@@ -115,7 +115,7 @@ export default function EvaluationPage() {
         <>
           <p className="-mt-2 text-sm text-muted-foreground">
             {r.note || 'No note'} · {String(r.config.provider)}
-            {r.config.model ? ` · ${String(r.config.model)}` : ''}
+            {r.config.model ? ` · ${r.config.provider === 'anthropic' ? 'Triage360 AI' : String(r.config.model)}` : ''}
             {r.config.thinking ? ' · thinking' : ''} · {new Date(r.created_at).toLocaleString()}
             {r.commit && ` · commit ${r.commit}`}
           </p>

@@ -30,15 +30,19 @@ NODES: list[dict[str, Any]] = [
     },
     {
         "id": "helpdesk_src",
-        "label": "Help-desk tickets",
+        "label": "Help-desk calls and tickets",
         "kind": "source",
         "icon": "headset",
         "x": 0,
         "y": 260,
         "outputs": ["raw ticket"],
-        "tech": "Simulated (JSON seed data)",
-        "description": "Tickets agents open for calls, walk-ins and chats, including live MFA-reset requests.",
-        "controls": ["No call recordings (two-party consent)", "Agent notes only"],
+        "tech": "Live calls: local Whisper speech-to-text (live/); tickets: simulated (JSON seed data)",
+        "description": "Live calls transcribed sentence by sentence, plus tickets agents open for calls, walk-ins and chats.",
+        "controls": [
+            "Audio is never stored: each sentence is transcribed in memory and dropped",
+            "Callers hear a transcription notice (all-party consent states)",
+            "Transcript masked before storage, like any ticket",
+        ],
         "owner": "Service desk manager",
         "failure": "Ticket feed delayed: live check runs on arrival.",
         "adr": None,
@@ -399,7 +403,7 @@ def graph() -> dict[str, Any]:
     for n in NODES:
         n = dict(n)
         if n["id"] == "model":
-            n["tech"] = f"{settings.llm_provider}: {settings.model_name or 'switched off'}"
+            n["tech"] = f"{settings.model_label}, behind the model gateway" if settings.model_name else "switched off"
         if n["id"] == "embeddings":
             n["tech"] = f"ollama: {settings.embed_model}"
         nodes.append(n)

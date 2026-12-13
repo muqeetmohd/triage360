@@ -69,8 +69,51 @@ class OllamaProvider:
         return r.json()["message"]["content"]
 
 
+def claude_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """A Pydantic schema in the shape Claude's structured outputs accept.
+
+    Flat (no $ref), every object closed (`additionalProperties: false`) with every property
+    required, and length/size limits removed: Pydantic still enforces those after the call.
+    """
+    drop = {"title", "default", "maxLength", "minLength", "maxItems", "minItems"}
+
+    def walk(node: Any) -> Any:
+        if isinstance(node, list):
+            return [walk(v) for v in node]
+        if not isinstance(node, dict):
+            return node
+        out = {k: walk(v) for k, v in node.items() if k not in drop}
+        if out.get("type") == "object" and "properties" in out:
+            out["additionalProperties"] = False
+            out["required"] = list(out["properties"])
+        return out
+
+    return walk(inline_refs(schema))
+
+
+_claude_client: Any = None
+
+
+def _claude() -> Any:
+    global _claude_client
+    if _claude_client is None:
+        try:
+            import anthropic
+        except ImportError as e:
+            raise LLMUnavailable("the Claude SDK is not installed: run `uv sync --extra anthropic`") from e
+        _claude_client = anthropic.Anthropic(timeout=settings.llm_timeout_s, max_retries=2)
+    return _claude_client
+
+
 class AnthropicProvider:
-    """Claude API. Only to be enabled once the instructor approves an external model."""
+    """Claude API (approved by the instructor for this project).
+
+    Only masked report text is sent: redaction runs in the adapters, before any model sees a
+    report (trust boundary TB4: data leaving Northwind). The answer is constrained to the JSON
+    schema by structured outputs and then validated again by Pydantic like any other model's.
+    If Claude declines a request, the server falls back to another Claude model; if everything
+    fails, the report falls back to the rules, exactly like a model outage.
+    """
 
     name = "anthropic"
 
@@ -78,9 +121,43 @@ class AnthropicProvider:
         self.model = model or settings.anthropic_model
 
     def complete_json(self, system: str, user: str, schema: dict[str, Any]) -> str:
-        raise LLMUnavailable(
-            "The Claude API provider is not enabled yet: it needs instructor approval for an external model."
-        )
+        import anthropic
+
+        try:
+            r = _claude().beta.messages.create(
+                model=self.model,
+                max_tokens=16000,
+                system=system,
+                messages=[{"role": "user", "content": user}],
+                output_config={
+                    "effort": settings.anthropic_effort,
+                    "format": {"type": "json_schema", "schema": claude_schema(schema)},
+                },
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+            )
+        except anthropic.AuthenticationError as e:
+            raise LLMUnavailable("Claude API key missing or invalid (set ANTHROPIC_API_KEY)") from e
+        except anthropic.RateLimitError as e:
+            raise LLMUnavailable("Claude API rate limit reached") from e
+        except anthropic.APIStatusError as e:
+            raise LLMUnavailable(f"Claude API error {e.status_code}: {e.message}") from e
+        except anthropic.APIConnectionError as e:
+            raise LLMUnavailable(f"Claude API unreachable: {e}") from e
+        except TypeError as e:  # the SDK raises this when no credentials are configured at all
+            if "authentication" not in str(e):
+                raise
+            raise LLMUnavailable("Claude API key not set: add ANTHROPIC_API_KEY to the .env file") from e
+
+        if r.stop_reason == "refusal":
+            category = getattr(r.stop_details, "category", None) if r.stop_details else None
+            raise LLMUnavailable(f"Claude declined this report ({category or 'no category'})")
+        if r.stop_reason == "max_tokens":
+            raise LLMUnavailable("Claude's answer was cut off (max_tokens)")
+        text = next((b.text for b in r.content if b.type == "text"), None)
+        if not text:
+            raise LLMUnavailable("Claude returned no text")
+        return text
 
 
 class RecordedProvider:
@@ -134,8 +211,29 @@ def get_provider(name: str | None = None) -> Provider:
 # ---------------------------------------------------------------- embeddings (always local)
 
 
+# every text embedded in this process; an evaluation run saves it so recorded mode can replay
+# story links on a machine with no embedding model (the vectors are of masked model output only)
+EMBED_LOG: dict[str, list[float]] = {}
+
+
+@lru_cache(maxsize=4)
+def _recorded_embeddings(path: str) -> dict[str, list[float]]:
+    try:
+        return json.loads((REPO_DIR / path).read_text()).get("embeddings", {})
+    except (OSError, ValueError):
+        return {}
+
+
 def embed(texts: list[str]) -> list[list[float]]:
-    """Text embeddings from the local embedding model. Raises LLMUnavailable if Ollama is down."""
+    """Text embeddings from the local embedding model. Raises LLMUnavailable if Ollama is down.
+
+    In recorded mode, vectors saved by the evaluation run are replayed first, so story links work
+    without any model. A text that was never recorded needs the live embedding model.
+    """
+    if settings.llm_provider == "recorded":
+        rec = _recorded_embeddings(settings.recorded_results)
+        if rec and all(t in rec for t in texts):
+            return [rec[t] for t in texts]
     if not settings.embeddings:
         raise LLMUnavailable("embeddings are switched off (EMBEDDINGS=0)")
     try:
@@ -147,4 +245,6 @@ def embed(texts: list[str]) -> list[list[float]]:
         r.raise_for_status()
     except httpx.HTTPError as e:
         raise LLMUnavailable(f"Embedding call failed: {e}") from e
-    return r.json()["embeddings"]
+    vectors = r.json()["embeddings"]
+    EMBED_LOG.update(zip(texts, vectors, strict=True))
+    return vectors

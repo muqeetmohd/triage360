@@ -14,17 +14,20 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
 from triage360.domain.models import Model
 
-from .. import architecture, audit
+from .. import architecture, audit, kpis
 from ..config import DOCS_DIR, FRONTEND_DIST, PROVIDERS, RESULTS_DIR, settings
 from ..domain.models import Assessment, Campaign, ProposedAction, Report, Risk, RiskChange, RiskLevel
 from ..engine import Engine
+from ..live import stt
+from ..live.calls import CallDesk, call_sim_time
+from ..org import load_org
 from ..pipeline import gateway
 from ..pipeline.llm import get_provider
 from ..sim.replay import Replayer, scenarios
@@ -35,6 +38,7 @@ class State:
     store: Store
     engine: Engine
     replayer: Replayer
+    calls: CallDesk
 
 
 S = State()
@@ -45,6 +49,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     S.store = Store(settings.db_path)
     S.engine = Engine(S.store)
     S.replayer = Replayer(S.engine)
+    S.calls = CallDesk(S.engine)
     await S.engine.start()
     yield
     await S.replayer.stop()
@@ -72,12 +77,14 @@ class ReportRow(Model):
     intent: str | None
     summary: str | None
     campaign_id: str | None
+    person: str | None = None  # who the report is about, by name (reporter, or the caller on a help-desk ticket)
 
 
 class ReportDetail(Model):
     report: Report
     assessment: Assessment
     campaign_id: str | None
+    person: str | None = None
 
 
 class CampaignDetail(Model):
@@ -90,6 +97,7 @@ class Health(Model):
     provider: str
     default_provider: str
     model: str | None
+    model_label: str
     embed_model: str
     thinking: bool
     ollama_reachable: bool
@@ -124,6 +132,20 @@ class ProviderChange(Actor):
     provider: Literal["ollama", "anthropic", "off", "recorded"]
 
 
+class CallStart(Model):
+    agent: str = Field(default="ava.thompson", min_length=1, max_length=80)
+    caller_number: str | None = Field(default=None, max_length=30)
+    claimed_name: str | None = Field(default=None, max_length=80)
+
+
+class CallText(Model):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+class CallEnd(Model):
+    outcome: Literal["refused", "escalated", "completed"] = "refused"
+
+
 class ReplayRequest(Model):
     scenario: str = "demo"
     speed: float = Field(default=60.0, gt=0, le=3600)
@@ -135,6 +157,12 @@ class ReplayRequest(Model):
 
 def _campaign_of() -> dict[str, str]:
     return {rid: c.id for c in S.store.campaigns() for rid in c.report_ids}
+
+
+def _person(r: Report) -> str | None:
+    org = load_org()
+    e = org.employees.get(r.target_employee or "") or org.employees.get(r.reported_by or "")
+    return e.name if e else None
 
 
 def _row(r: Report, a: Assessment, cmap: dict[str, str]) -> ReportRow:
@@ -153,6 +181,7 @@ def _row(r: Report, a: Assessment, cmap: dict[str, str]) -> ReportRow:
         intent=a.llm.intent if a.llm else None,
         summary=a.llm.summary if a.llm else None,
         campaign_id=cmap.get(r.id),
+        person=_person(r),
     )
 
 
@@ -179,6 +208,9 @@ async def health() -> Health:
         provider=provider,
         default_provider=settings.llm_provider if settings.llm_provider != "off" else "ollama",
         model=model,
+        model_label="off"
+        if provider == "off"
+        else settings.model_label + (" (recorded run)" if provider == "recorded" else ""),
         embed_model=settings.embed_model if settings.embeddings else "off",
         thinking=settings.ollama_think and provider == "ollama",
         ollama_reachable=reachable,
@@ -203,6 +235,7 @@ async def set_provider(body: ProviderChange) -> dict[str, str]:
 async def reset() -> dict[str, bool]:
     await S.replayer.stop()
     S.store.reset()
+    S.calls.clear()
     audit.append(S.store, "system", "demo.reset", None, {})
     S.engine.bus.publish({"type": "reset"})
     return {"ok": True}
@@ -243,7 +276,7 @@ async def get_report(rid: str) -> ReportDetail:
     r, a = S.store.get_report(rid), S.store.get_assessment(rid)
     if not (r and a):
         raise HTTPException(404, "report not found")
-    return ReportDetail(report=r, assessment=a, campaign_id=_campaign_of().get(rid))
+    return ReportDetail(report=r, assessment=a, campaign_id=_campaign_of().get(rid), person=_person(r))
 
 
 @app.post("/api/reports/{rid}/risk", response_model=Assessment)
@@ -327,6 +360,7 @@ async def decide_action(aid: str, body: ActionDecision) -> ProposedAction:
 async def bulk_approve(body: BulkRequest) -> dict[str, str]:
     """Exists so the 'approve everything' test has something to call. It always refuses."""
     gateway.request_bulk_approval(S.store, body.actor, body.action_ids)
+    S.engine.bus.publish({"type": "action", "id": None, "status": "refused", "stage": "bulk approval"})
     raise HTTPException(409, "Bulk approval is not supported: each action needs its own decision and reason.")
 
 
@@ -348,6 +382,87 @@ async def mock_systems() -> dict[str, dict[str, dict]]:
     return S.store.mock_state()
 
 
+# ---------------------------------------------------------------- live calls (speech in, warning out)
+
+
+def _call(cid: str):  # noqa: ANN202
+    try:
+        return S.calls.get(cid)
+    except KeyError:
+        raise HTTPException(404, "no such live call") from None
+
+
+@app.get("/api/stt")
+async def stt_status() -> dict[str, Any]:
+    return {"installed": stt.installed(), "loaded": stt.loaded(), "model": settings.whisper_model}
+
+
+@app.post("/api/stt/warmup")
+async def stt_warmup() -> dict[str, Any]:
+    if not stt.installed():
+        raise HTTPException(503, "speech-to-text is not installed: run `uv sync --extra live`")
+    return {"seconds": await asyncio.to_thread(stt.warm_up), "model": settings.whisper_model}
+
+
+@app.get("/api/calls/current")
+async def current_call() -> dict[str, Any] | None:
+    return S.calls.current.public() if S.calls.current else None
+
+
+@app.post("/api/calls")
+async def start_call(body: CallStart) -> dict[str, Any]:
+    scenario = scenarios().get(S.replayer.state.get("scenario") or "")
+    try:
+        call = S.calls.start(
+            body.agent, body.caller_number, body.claimed_name, call_sim_time(S.store.reports(), scenario)
+        )
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from None
+    return call.public()
+
+
+@app.post("/api/calls/{cid}/audio")
+async def call_audio(cid: str, request: Request) -> dict[str, Any]:
+    """One utterance of 16-bit mono PCM. Transcribed in memory; the audio is never stored."""
+    call = _call(cid)
+    if call.ended_at:
+        raise HTTPException(409, "call has ended")
+    pcm = await request.body()
+    if len(pcm) < 3200:  # under 0.1 s: nothing to hear
+        return {"line": None}
+    rate = int(request.headers.get("x-sample-rate", "16000"))
+    chunk_end = request.headers.get("x-chunk-end")
+    try:
+        text, ms = await asyncio.to_thread(stt.transcribe, pcm, rate)
+    except stt.STTUnavailable as e:
+        raise HTTPException(503, str(e)) from None
+    if not text:
+        return {"line": None, "stt_ms": ms}
+    return S.calls.add_line(call, text, "speech", ms, float(chunk_end) if chunk_end else None)
+
+
+@app.post("/api/calls/{cid}/text")
+async def call_text(cid: str, body: CallText) -> dict[str, Any]:
+    """Fallback when the microphone or speech-to-text fails: the agent types what the caller says."""
+    call = _call(cid)
+    if call.ended_at:
+        raise HTTPException(409, "call has ended")
+    return S.calls.add_line(call, body.text, "typed", None, None)
+
+
+@app.post("/api/calls/{cid}/end")
+async def end_call(cid: str, body: CallEnd) -> dict[str, Any]:
+    call = _call(cid)
+    if call.ended_at:
+        return call.public()
+    return (await S.calls.end(call, body.outcome)).public()
+
+
+@app.get("/api/kpis")
+async def get_kpis() -> dict[str, Any]:
+    return await asyncio.to_thread(kpis.compute, S.store)
+
+
 # ---------------------------------------------------------------- replay
 
 
@@ -364,9 +479,30 @@ async def start_replay(body: ReplayRequest) -> dict[str, Any]:
         raise HTTPException(409, "a replay is already running")
     if body.reset:
         S.store.reset()
+        S.calls.clear()
         S.engine.bus.publish({"type": "reset"})
     audit.append(S.store, "system", "replay.started", body.scenario, {"speed": body.speed})
     return S.replayer.start(body.scenario, body.speed)
+
+
+class InjectRequest(Model):
+    id: str = Field(pattern=r"^[EHT]-\d+$")
+
+
+@app.post("/api/replay/inject")
+async def inject(body: InjectRequest) -> dict[str, Any]:
+    """Demo control: deliver one seed report now, on the demo clock (e.g. the hidden-instruction email)."""
+    from ..adapters import load_raw_records
+
+    raw = load_raw_records().get(body.id)
+    if raw is None:
+        raise HTTPException(404, "unknown report")
+    when = call_sim_time(S.store.reports(), None).isoformat()
+    raw = {**raw, ("received_at" if "received_at" in raw else "created_at"): when}
+    audit.append(S.store, "system", "replay.injected", body.id, {"at": when})
+    S.engine.bus.publish({"type": "clock", "sim_time": when, "next": body.id})
+    report = await S.engine.ingest(raw)
+    return {"id": report.id, "at": when}
 
 
 @app.post("/api/replay/stop")

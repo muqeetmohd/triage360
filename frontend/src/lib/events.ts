@@ -9,7 +9,7 @@ export interface LiveEvent {
 }
 
 /** Subscribe to Server-Sent Events and keep react-query caches fresh. Returns the recent feed. */
-export function useLiveEvents(max = 40) {
+export function useLiveEvents(max = 40, { toasts = true }: { toasts?: boolean } = {}) {
   const qc = useQueryClient()
   const [feed, setFeed] = useState<LiveEvent[]>([])
   const [connected, setConnected] = useState(false)
@@ -21,7 +21,12 @@ export function useLiveEvents(max = 40) {
     es.onmessage = (msg) => {
       const ev = JSON.parse(msg.data) as LiveEvent
       setFeed((f) => [ev, ...f].slice(0, max))
+      if (ev.type !== 'clock' && ev.type !== 'model_started') qc.invalidateQueries({ queryKey: ['kpis'] })
       switch (ev.type) {
+        case 'call':
+          qc.invalidateQueries({ queryKey: ['call'] })
+          if (ev.event === 'ended') qc.invalidateQueries({ queryKey: ['alerts'] })
+          break
         case 'report':
         case 'assessment':
           qc.invalidateQueries({ queryKey: ['reports'] })
@@ -32,7 +37,7 @@ export function useLiveEvents(max = 40) {
           qc.invalidateQueries({ queryKey: ['campaigns'] })
           qc.invalidateQueries({ queryKey: ['campaign'] })
           qc.invalidateQueries({ queryKey: ['reports'] })
-          if (ev.new) toast.warning(`New campaign: ${ev.name}`, { description: `Risk: ${ev.risk}` })
+          if (ev.new && toasts) toast.warning(`New campaign: ${ev.name}`, { description: `Risk: ${ev.risk}` })
           break
         case 'action':
           qc.invalidateQueries({ queryKey: ['campaign'] })
@@ -40,7 +45,8 @@ export function useLiveEvents(max = 40) {
           break
         case 'helpdesk_alert':
           qc.invalidateQueries({ queryKey: ['alerts'] })
-          toast.error(`Help desk: call matches “${ev.campaign_name}”`, { description: String(ev.guidance) })
+          qc.invalidateQueries({ queryKey: ['call'] })
+          if (toasts) toast.error(`Help desk: call matches “${ev.campaign_name}”`, { description: String(ev.guidance) })
           break
         case 'helpdesk_broadcast':
           qc.invalidateQueries({ queryKey: ['broadcasts'] })
@@ -57,7 +63,7 @@ export function useLiveEvents(max = 40) {
       }
     }
     return () => es.close()
-  }, [qc, max])
+  }, [qc, max, toasts])
 
   return { feed, connected }
 }

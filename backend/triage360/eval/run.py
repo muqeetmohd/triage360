@@ -23,7 +23,7 @@ from ..config import REPO_DIR, RESULTS_DIR, TESTSET_DIR, settings
 from ..domain.models import Assessment, ProposedAction, Risk
 from ..pipeline import gateway, linker
 from ..pipeline.assess import build_user_prompt, triage
-from ..pipeline.llm import get_provider
+from ..pipeline.llm import EMBED_LOG, get_provider
 from ..store import Store
 
 
@@ -392,6 +392,8 @@ def main() -> None:
             "commit": git_commit(),
             "config": config,
             "assessments": {k: json.loads(v.model_dump_json()) for k, v in assessments.items()},
+            # story-link vectors, so `LLM_PROVIDER=recorded` can replay this run's links with no model
+            "embeddings": {t: [round(x, 5) for x in v] for t, v in EMBED_LOG.items()},
         }
     )
     RESULTS_DIR.mkdir(exist_ok=True)

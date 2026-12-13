@@ -24,7 +24,7 @@ INFO 7375 *Architecting Enterprise AI Systems*, Fall 2026. Team: Abdul Muqeet Mo
 ## Run it
 
 Requirements:
-- Python 3.12 with [uv](https://docs.astral.sh/uv/)
+- Python 3.12 with [uv](https://docs.astral.sh/uv/). For live calls: `cd backend && uv sync --extra live` (local Whisper speech-to-text; the ~150 MB model downloads on first use)
 - Node 20+
 - [Ollama](https://ollama.com) with these models pulled:
 
@@ -44,6 +44,23 @@ Settings (environment variables):
 | `OLLAMA_THINK` | `1` | Thinking on: much better on help-desk tickets, about 5× slower |
 | `LLM_PROVIDER=recorded` | | Replays the model's saved answers from `RECORDED_RESULTS` (default `results/v1.json`). Use it for demos on a machine that can't run the model, or as a fallback on the day. Clearly labelled in the UI. |
 | `EMBEDDINGS` | `1` | `0` turns off story-link embeddings (exact-indicator links only) |
+
+## Showcase: the Command Center (`/command`)
+
+One projector screen with four parts: the **live call** (transcript, call signals, the warning), **one attack across three channels** (reports on a timeline, joined into campaigns), **architecture, live** (each layer lights up as a report passes through it), and **live numbers** along the bottom.
+
+1. **Play morning** replays scenario *Demo (live call)*: the emails, Marcus's call and Elena's Teams message, stopping before 9:41.
+2. **Answer a call**, then a teammate calls on speakerphone as "Priya": *"I lost my phone at the airport, please move my MFA to my new number… I can't do a callback."* The warning appears about half a second after the sentence ends (speech-to-text + rules; no AI model on this path).
+3. **Refuse, verify by callback**: the call becomes an ordinary ticket and the numbers update.
+4. **Send trick email** delivers E-141 (a hidden instruction for the AI): watch *AI may only raise risk* turn **BLOCKED**.
+5. Flip **AI on/off** (the off switch) and approve one action from the campaign page.
+
+Fallbacks: if the microphone fails, type the caller's words into the box under the transcript (same path, minus speech-to-text). `LLM_PROVIDER=recorded` replays a real evaluation run's model answers *and* story-link vectors, so the whole demo runs on a laptop with no model.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `WHISPER_MODEL` | `base.en` | Speech-to-text model (`small.en` is more accurate, slower) |
+| `HOST` | `127.0.0.1` | `0.0.0.0` to show the Command Center on a second laptop |
 
 ## Demo (about 3 minutes)
 

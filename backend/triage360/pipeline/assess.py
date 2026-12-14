@@ -25,6 +25,7 @@ from ..domain.models import (
     RiskChange,
     TraceStep,
 )
+from . import pii
 from . import rules as rules_mod
 from .llm import LLMUnavailable, Provider, get_provider
 
@@ -74,7 +75,7 @@ def build_user_prompt(report: Report) -> str:
     meta = [
         f"Channel: {report.channel.value}",
         f"Received: {report.received_at.isoformat()}",
-        f"Reported by: {report.reported_by or 'unknown'}",
+        f"Reported by: {'an employee (name withheld)' if pii.active() else report.reported_by or 'unknown'}",
         f"Target employee department: {report.target_department or 'unknown'}",
     ]
     if i.sender_address:
@@ -88,11 +89,12 @@ def build_user_prompt(report: Report) -> str:
         meta.append(f"Caller identity verified by help desk: {'yes' if i.caller_verified else 'NO'}")
     if i.attachments:
         meta.append("Attachments: " + ", ".join(i.attachments))
-    subject = f"Subject: {report.subject}\n" if report.subject else ""
+    # the AI model never sees people's names or work emails (pii.py); the rules and the live check never see this pass
+    subject = f"Subject: {pii.mask(report.subject)}\n" if report.subject else ""
     return (
         "Facts recorded by our systems (trusted):\n"
         + "\n".join(f"- {m}" for m in meta)
-        + f"\n\n<<<REPORT {report.id} START>>>\n{subject}{report.text}\n<<<REPORT {report.id} END>>>"
+        + f"\n\n<<<REPORT {report.id} START>>>\n{subject}{pii.mask(report.text)}\n<<<REPORT {report.id} END>>>"
     )
 
 
@@ -107,7 +109,9 @@ def _norm(s: str) -> str:
 
 def ground_flags(flags: list[RedFlag], report: Report) -> tuple[list[RedFlag], list[RedFlag]]:
     """Keep only red flags whose quote really appears in the report."""
-    haystack = _norm(f"{report.subject or ''} {report.text}")
+    # the model saw names masked, so a quote may hold "[NAME]": accept it against either version
+    shown = f"{report.subject or ''} {report.text}"
+    haystack = _norm(shown) + " \n " + _norm(f"{pii.mask(report.subject or '')} {pii.mask(report.text)}")
     kept, dropped = [], []
     for f in flags:
         q = _norm(f.quote).strip(" .\"'")

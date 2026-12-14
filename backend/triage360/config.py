@@ -45,6 +45,10 @@ class Settings:
     embeddings: bool = field(default_factory=lambda: os.getenv("EMBEDDINGS", "1") == "1")
     # live calls: local Whisper model for speech-to-text (base.en ~150 MB; small.en is more accurate, slower)
     whisper_model: str = field(default_factory=lambda: os.getenv("WHISPER_MODEL", "base.en"))
+    # names masked before the AI model: a small multilingual NER model (ONNX) from Hugging Face; "off" disables
+    pii_model: str = field(
+        default_factory=lambda: os.getenv("PII_MODEL", "Xenova/distilbert-base-multilingual-cased-ner-hrl")
+    )
     gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""))
     gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"))
     # per-call wait before giving up on one Gemini model (it is fast: a hang means move on)

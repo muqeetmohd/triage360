@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -28,7 +29,7 @@ from ..engine import Engine
 from ..live import stt
 from ..live.calls import CallDesk, call_sim_time
 from ..org import load_org
-from ..pipeline import gateway
+from ..pipeline import gateway, pii
 from ..pipeline.llm import get_provider
 from ..sim.replay import Replayer, scenarios
 from ..store import Store
@@ -52,6 +53,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     S.replayer = Replayer(S.engine)
     S.calls = CallDesk(S.engine)
     await S.engine.start()
+    # load the name-masking model in the background; until it is ready, work emails are still masked
+    threading.Thread(target=pii.warm_up, daemon=True).start()
     yield
     await S.replayer.stop()
     await S.engine.stop()
@@ -102,6 +105,7 @@ class Health(Model):
     embed_model: str
     thinking: bool
     ollama_reachable: bool
+    pii_model: str
     pending_model: int
     replay: dict[str, Any]
 
@@ -220,6 +224,7 @@ async def health() -> Health:
         embed_model=settings.embed_model if settings.embeddings else "off",
         thinking=settings.ollama_think and provider == "ollama",
         ollama_reachable=reachable,
+        pii_model=pii.status(),
         pending_model=len(S.engine.pending),
         replay=S.replayer.state,
     )

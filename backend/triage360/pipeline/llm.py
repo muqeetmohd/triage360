@@ -160,6 +160,78 @@ class AnthropicProvider:
         return text
 
 
+class GeminiProvider:
+    """Google Gemini API. Same contract as every provider: masked text in, schema-checked JSON out.
+
+    The answer is constrained by a JSON schema and then validated again by Pydantic. Any failure
+    (no key, rate limit, block, outage) raises LLMUnavailable, so the report falls back to the rules.
+    """
+
+    name = "gemini"
+    URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+    def __init__(self, model: str | None = None) -> None:
+        self.model = model or settings.gemini_model
+
+    def complete_json(self, system: str, user: str, schema: dict[str, Any]) -> str:
+        if not settings.gemini_api_key:
+            raise LLMUnavailable("Gemini API key not set: add GEMINI_API_KEY to the .env file")
+        body = {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": user}]}],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "responseJsonSchema": claude_schema(schema),
+                "temperature": 0,
+            },
+        }
+        # busy (503) or rate-limited (429): wait briefly, then try the backup model
+        # busy (503), rate-limited (429) or hanging: retry once, then move on to the backup models
+        models = [self.model, *(m for m in settings.gemini_fallback_models if m != self.model)]
+        attempts = [(m, wait) for m in models for wait in (0.0, 2.0)]
+        r = None
+        skip: set[str] = set()
+        for model, wait in attempts:
+            if model in skip:
+                continue
+            time.sleep(wait)
+            try:
+                r = httpx.post(
+                    self.URL.format(model=model),
+                    headers={"x-goog-api-key": settings.gemini_api_key},
+                    json=body,
+                    timeout=settings.gemini_timeout_s,
+                )
+            except httpx.TimeoutException:
+                skip.add(model)  # a hung model gets no second wait: go straight to the next one
+                r = None
+                continue
+            except httpx.HTTPError as e:
+                raise LLMUnavailable(f"Gemini API unreachable: {e}") from e
+            if r.status_code not in (429, 503):
+                break
+        if r is None:
+            raise LLMUnavailable("Gemini timed out on every model")
+        if r.status_code >= 400:
+            try:
+                err = r.json().get("error", {})
+                detail = f"{err.get('status', r.status_code)}: {err.get('message', '')}"
+            except ValueError:
+                detail = str(r.status_code)
+            raise LLMUnavailable(f"Gemini API error {detail}"[:300])
+        data = r.json()
+        if data.get("promptFeedback", {}).get("blockReason"):
+            raise LLMUnavailable(f"Gemini blocked the request ({data['promptFeedback']['blockReason']})")
+        cands = data.get("candidates") or []
+        if not cands:
+            raise LLMUnavailable("Gemini returned no answer")
+        parts = cands[0].get("content", {}).get("parts", [])
+        text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+        if not text:
+            raise LLMUnavailable(f"Gemini returned no text (finish reason {cands[0].get('finishReason')})")
+        return text
+
+
 class RecordedProvider:
     """Replays the answers a real model gave in an earlier evaluation run.
 
@@ -203,6 +275,8 @@ def get_provider(name: str | None = None) -> Provider:
         return OllamaProvider()
     if name == "anthropic":
         return AnthropicProvider()
+    if name == "gemini":
+        return GeminiProvider()
     if name == "recorded":
         return RecordedProvider()
     return OffProvider()

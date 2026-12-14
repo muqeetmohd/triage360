@@ -284,8 +284,10 @@ export const api = {
   alerts: () => request<HelpdeskAlert[]>('/api/helpdesk/alerts'),
   broadcasts: () => request<{ action_id: string; message: string; by: string; at: string }[]>('/api/helpdesk/broadcasts'),
   scenarios: () => request<Record<string, Scenario>>('/api/scenarios'),
-  startReplay: (scenario: string, speed: number) =>
-    post<Record<string, unknown>>('/api/replay', { scenario, speed, reset: true }),
+  startReplay: (scenario: string, speed: number, manual = false) =>
+    post<Record<string, unknown>>('/api/replay', { scenario, speed, reset: true, manual }),
+  replayNext: () => post<Record<string, unknown>>('/api/replay/next'),
+  reportSource: (id: string) => request<Record<string, unknown>>(`/api/reports/${encodeURIComponent(id)}/source`),
   stopReplay: () => post<Record<string, unknown>>('/api/replay/stop'),
   inject: (id: string) => post<{ id: string; at: string }>('/api/replay/inject', { id }),
   reset: () => post<{ ok: boolean }>('/api/reset'),

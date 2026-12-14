@@ -42,20 +42,21 @@ async function captionFor(ev: LiveEvent, campaigns: Campaign[]): Promise<Omit<Ca
         d.report.channel === 'email'
           ? <>reported an email: <i>“{d.report.subject}”</i></>
           : d.report.channel === 'helpdesk'
-            ? <>called the IT help desk: <i>{d.report.subject?.toLowerCase()}</i></>
+            ? <>called the IT help desk: <i>{(d.report.subject ?? '').replace(/^./, (c) => c.toLowerCase())}</i></>
             : <>reported a <i>{d.report.subject}</i></>
       return {
-        tone: low ? 'good' : 'bad',
+        tone: low ? 'info' : 'bad',
         text: (
           <>
             <b>{when}</b> · {who} {what}.{' '}
-            {low ? <span className="text-emerald-700 dark:text-emerald-400">Looks normal: left alone.</span> : <b>Flagged.</b>}
+            {low ? <span className="text-muted-foreground">The rules see nothing alarming. Our AI model is reading it…</span> : <b>Flagged by the rules.</b>}
           </>
         ),
       }
     }
     case 'campaign': {
-      const c = campaigns.find((x) => x.id === ev.id)
+      // fresh, not the cached list: the attack may have grown a moment ago
+      const c = (await api.campaigns().catch(() => campaigns)).find((x) => x.id === ev.id)
       if (ev.new)
         return {
           tone: 'bad',
@@ -115,6 +116,21 @@ async function captionFor(ev: LiveEvent, campaigns: Campaign[]): Promise<Omit<Ca
         }
       if (d.report.id.startsWith('H-LIVE') && d.assessment.llm)
         return { tone: 'ai', text: <>AI read of the call: <i>{d.assessment.llm.summary}</i></> }
+      const who = first(d.person)
+      const raised = d.assessment.trace.some((t) => t.node === 'policy' && t.status === 'raised')
+      const story = d.assessment.llm?.pretext
+      if (raised && d.assessment.rules.risk === 'low')
+        return {
+          tone: 'ai',
+          text: (
+            <>
+              The rules missed {who}’s report, but <b>our AI model caught it</b>
+              {story ? <>: the same story, <i>“{story}”</i></> : null}. Raised to <b>{d.assessment.final_risk}</b>.
+            </>
+          ),
+        }
+      if (d.assessment.final_risk === 'low' && d.assessment.llm)
+        return { tone: 'good', text: <>{who}’s report: our AI model agrees it’s normal. <b>Left alone.</b></> }
       return null
     }
     case 'action': {

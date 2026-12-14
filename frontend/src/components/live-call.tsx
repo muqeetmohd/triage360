@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Brain, Keyboard, Mic, MicOff, Phone, PhoneOff, ShieldAlert, ShieldCheck, UserRoundX } from 'lucide-react'
+import { Brain, Keyboard, Mic, MicOff, Phone, PhoneOff, Play, ShieldAlert, ShieldCheck, UserRoundX } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
@@ -65,6 +65,33 @@ export function LiveCallPanel({ stage = false }: { stage?: boolean }) {
       void call.refetch()
     },
   })
+  // backup: if the live caller can't get through, play the recorded attacker. Each sentence is
+  // heard by the room AND sent through the very same speech-to-text path as a live voice.
+  const [backup, setBackup] = useState(false)
+  const playBackup = async () => {
+    if (!live || backup) return
+    if (mic.active) mic.stop() // otherwise the mic would hear the speakers and transcribe twice
+    setBackup(true)
+    try {
+      for (const n of [1, 2, 3]) {
+        const src = `/audio/backup_${n}.wav`
+        const buf = await (await fetch(src)).arrayBuffer()
+        const pcm = new Int16Array(buf.slice(44)) // 16 kHz mono WAV: skip the 44-byte header
+        const a = new Audio(src)
+        const ms = (pcm.length / 16000) * 1000
+        // wait for the clip to finish, or for its length if the browser won't play sound
+        await Promise.race([
+          a.play().then(() => new Promise((r) => (a.onended = r))),
+          new Promise((r) => setTimeout(r, ms + 300)),
+        ]).catch(() => new Promise((r) => setTimeout(r, ms)))
+        send({ pcm, sampleRate: 16000, endedAt: Date.now() })
+        await new Promise((r) => setTimeout(r, 900))
+      }
+    } finally {
+      setBackup(false)
+    }
+  }
+
   const typeLine = useMutation({
     mutationFn: (text: string) => api.callText(live!.id, text),
     onSuccess: () => {
@@ -88,7 +115,7 @@ export function LiveCallPanel({ stage = false }: { stage?: boolean }) {
     <div className={cn('flex h-full min-h-0 flex-col gap-3', stage && 'text-[15px]')}>
       <CallHeader call={c} stage={stage} />
       {c?.alert && <Warning call={c} measuredMs={measured?.callId === c.id ? measured.ms : null} stage={stage} />}
-      {c?.ended_at && c.lines.length > 0 && <AiRead callId={c.id} />}
+      {c?.ended_at && c.lines.length > 0 && <AiRead callId={c.id} matched={c.alert?.campaign_name} />}
       <Signals hits={c?.hits ?? []} active={!!c} />
       <Transcript call={c} stage={stage} speaking={mic.speaking} />
 
@@ -138,6 +165,9 @@ export function LiveCallPanel({ stage = false }: { stage?: boolean }) {
                   Hold to talk
                 </Button>
               )}
+              <Button size="sm" variant="ghost" onClick={() => void playBackup()} disabled={backup} className="gap-1.5 text-muted-foreground">
+                <Play className="size-3.5" /> {backup ? 'Playing backup call…' : 'Backup call'}
+              </Button>
               <span className="ml-auto flex gap-2">
                 <Button size="sm" variant="destructive" onClick={() => end.mutate('refused')} className="gap-1.5">
                   <PhoneOff className="size-3.5" /> Refuse, verify by callback
@@ -319,7 +349,7 @@ const INTENT: Record<string, string> = {
 }
 
 /** After the call: the AI path reads the whole transcript (seconds with Claude) and links it. */
-function AiRead({ callId }: { callId: string }) {
+function AiRead({ callId, matched }: { callId: string; matched?: string }) {
   const q = useQuery({
     queryKey: ['report', callId],
     queryFn: () => api.report(callId),
@@ -352,9 +382,9 @@ function AiRead({ callId }: { callId: string }) {
                 Cover story: <span className="font-medium text-foreground">{a.llm.pretext}</span>
               </span>
             )}
-            {q.data?.campaign_id && (
+            {(matched || q.data?.campaign_id) && (
               <span>
-                Linked to: <span className="font-medium text-foreground">{q.data.campaign_id}</span>
+                Part of: <span className="font-medium text-foreground">{matched ? `the “${matched}” attack` : q.data?.campaign_id}</span>
               </span>
             )}
           </p>

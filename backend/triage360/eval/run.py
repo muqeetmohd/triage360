@@ -340,7 +340,7 @@ def git_commit() -> str | None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", required=True)
-    ap.add_argument("--provider", choices=["ollama", "anthropic", "off"], default=None)
+    ap.add_argument("--provider", choices=["ollama", "anthropic", "gemini", "off"], default=None)
     ap.add_argument("--from", dest="from_file", help="reuse model output from an earlier results file")
     ap.add_argument("--note", default="")
     args = ap.parse_args()

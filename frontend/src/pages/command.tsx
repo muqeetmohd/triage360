@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ChevronDown, Clapperboard, Clock, MailWarning, Play, Power, RotateCcw, ShieldCheck, ShieldX } from 'lucide-react'
-import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 
@@ -8,6 +8,7 @@ import { AttackMap } from '@/components/attack-map'
 import { CaptionBar } from '@/components/caption-bar'
 import { LiveCallPanel } from '@/components/live-call'
 import { PipelineFlow } from '@/components/pipeline-flow'
+import { Spotlight } from '@/components/spotlight'
 import { StoryIntro } from '@/components/story-intro'
 import { Button } from '@/components/ui/button'
 import {
@@ -37,6 +38,38 @@ export default function CommandPage() {
   const kpis = useQuery({ queryKey: ['kpis'], queryFn: api.kpis, refetchInterval: 10_000 })
   const alerts = useQuery({ queryKey: ['alerts'], queryFn: api.alerts })
   const [intro, setIntro] = useState(false)
+  const [spot, setSpot] = useState<string | null>(null)
+  const replay = (health.data?.replay ?? {}) as { manual?: boolean; step?: number; steps?: number; busy?: boolean; spotlight?: string[] }
+
+  // the demo's key reports open their message preview as they arrive
+  const seenSpot = useRef<Set<unknown>>(new Set())
+  const spotTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => {
+    const ids = replay.spotlight ?? []
+    const ev = feed.find((e) => e.type === 'report' && ids.includes(String(e.id)) && !seenSpot.current.has(e))
+    if (!ev) return
+    seenSpot.current.add(ev)
+    // not cancelled by later events: the assessment and campaign events arrive right behind it
+    clearTimeout(spotTimer.current)
+    spotTimer.current = setTimeout(() => setSpot(String(ev.id)), 700)
+  }, [feed, replay.spotlight])
+  useEffect(() => () => clearTimeout(spotTimer.current), [])
+
+  // presenter keys: → (or a clicker's PageDown) closes a preview, else delivers the next step
+  const next = useMutation({ mutationFn: api.replayNext })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (intro || el.closest('input, textarea, [contenteditable]')) return
+      if (e.key === 'Escape' && spot) setSpot(null)
+      if (e.key !== 'ArrowRight' && e.key !== 'PageDown') return
+      e.preventDefault()
+      if (spot) setSpot(null)
+      else if (replay.manual && (replay.step ?? 0) < (replay.steps ?? 0) && !replay.busy && !next.isPending) next.mutate()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [intro, spot, replay.manual, replay.step, replay.steps, replay.busy, next])
   // focus moment: when the help desk is warned, everything except the call fades back for a few seconds
   const [focus, setFocus] = useState(false)
   const focusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -54,7 +87,14 @@ export default function CommandPage() {
   return (
     <div className="flex h-dvh flex-col gap-3 overflow-hidden bg-background p-4">
       {intro && <StoryIntro onClose={() => setIntro(false)} />}
-      <TopBar connected={connected} simTime={simTime} onIntro={() => setIntro(true)} />
+      {spot && <Spotlight reportId={spot} onClose={() => setSpot(null)} />}
+      <TopBar
+        connected={connected}
+        simTime={simTime}
+        onIntro={() => setIntro(true)}
+        onSpot={(id) => setTimeout(() => setSpot(id), 600)}
+        stepLabel={replay.manual ? `Morning: step ${replay.step ?? 0} of ${replay.steps ?? 0}${(replay.step ?? 0) < (replay.steps ?? 0) ? ' · press →' : ' · done'}` : undefined}
+      />
       <CaptionBar feed={feed} campaigns={campaigns.data ?? []} onAlert={onAlert} />
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.35fr)_minmax(0,0.8fr)]">
         <Panel title="Live call" subtitle="What the help-desk agent sees, as it happens" highlight={focus}>
@@ -67,6 +107,7 @@ export default function CommandPage() {
             call={call.data ?? null}
             alerts={alerts.data ?? []}
             stage
+            onSelect={setSpot}
           />
         </Panel>
         <Panel title="Architecture, live" subtitle="Each step lights up as a report passes through it" scroll dim={focus}>
@@ -110,7 +151,19 @@ function Panel({
   )
 }
 
-function TopBar({ connected, simTime, onIntro }: { connected: boolean; simTime?: string; onIntro: () => void }) {
+function TopBar({
+  connected,
+  simTime,
+  onIntro,
+  onSpot,
+  stepLabel,
+}: {
+  connected: boolean
+  simTime?: string
+  onIntro: () => void
+  onSpot: (id: string) => void
+  stepLabel?: string
+}) {
   const { me } = useIdentity()
   const health = useQuery({ queryKey: ['health'], queryFn: api.health })
   const chain = useQuery({ queryKey: ['audit-verify'], queryFn: api.verifyAudit, refetchInterval: 15_000 })
@@ -127,12 +180,17 @@ function TopBar({ connected, simTime, onIntro }: { connected: boolean; simTime?:
     onError: (e) => toast.error('Only an analyst can use the off switch', { description: String(e) }),
   })
   const start = useMutation({
+    mutationFn: () => api.startReplay('demo_live', 60, true),
+    onError: (e) => toast.error('Could not start the demo', { description: String(e) }),
+  })
+  const startAuto = useMutation({
     mutationFn: () => api.startReplay('demo_live', 60),
     onError: (e) => toast.error('Could not start the demo', { description: String(e) }),
   })
   const reset = useMutation({ mutationFn: api.reset })
   const trick = useMutation({
     mutationFn: () => api.inject('E-141'),
+    onSuccess: (r) => onSpot(r.id),
     onError: (e) => toast.error('Could not send the email', { description: String(e) }),
   })
 
@@ -152,6 +210,7 @@ function TopBar({ connected, simTime, onIntro }: { connected: boolean; simTime?:
           : '--:--'}
       </span>
       <span className={cn('size-2 rounded-full', connected ? 'bg-emerald-500' : 'bg-risk-critical')} title={connected ? 'live' : 'disconnected'} />
+      {stepLabel && <span className="rounded-md bg-muted px-2.5 py-1 text-sm font-medium">{stepLabel}</span>}
 
       <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
         <Chip label="Owner" value="CISO" />
@@ -176,7 +235,7 @@ function TopBar({ connected, simTime, onIntro }: { connected: boolean; simTime?:
             !on && 'border-risk-critical bg-risk-critical/10 text-risk-critical',
           )}
         >
-          <Power className="size-3.5" /> {health.data?.model_label?.replace(/ \(recorded run\)$/, '') ?? 'AI'} {on ? 'on' : 'off'}
+          <Power className="size-3.5" /> Triage360 AI {on ? 'on' : 'off'}
           <Switch checked={on} onCheckedChange={(v) => toggle.mutate(v)} size="sm" aria-label="AI off switch" />
         </label>
         <DropdownMenu>
@@ -190,7 +249,10 @@ function TopBar({ connected, simTime, onIntro }: { connected: boolean; simTime?:
               <Clapperboard /> Intro story
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => start.mutate()} disabled={start.isPending}>
-              <Play /> Play the morning
+              <Play /> Play the morning (step by step, press →)
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => startAuto.mutate()} disabled={startAuto.isPending}>
+              <Play /> Play the morning (automatic)
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => trick.mutate()} disabled={trick.isPending}>
               <MailWarning /> Send trick email

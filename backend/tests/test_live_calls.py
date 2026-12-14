@@ -141,3 +141,23 @@ def test_claude_schema_is_closed_flat_and_fully_required():
     assert s["additionalProperties"] is False and set(s["required"]) == set(s["properties"])
     flag = s["properties"]["red_flags"]["items"]
     assert flag["additionalProperties"] is False and set(flag["required"]) == {"label", "quote"}
+
+
+def test_presenter_mode_delivers_one_step_per_press():
+    from triage360.sim.replay import Replayer
+
+    engine = Engine(Store(":memory:"))
+    rp = Replayer(engine)
+    state = rp.start_manual("demo_live")
+    assert state["steps"] == 4 and state["spotlight"] == ["E-101", "H-201", "T-301"]
+
+    async def press(n: int) -> None:
+        for _ in range(n):
+            await rp.next_step()
+
+    asyncio.run(press(2))
+    assert {r.id for r in engine.store.reports()} == {"E-901", "H-901", "E-101", "E-102", "E-103"}
+    asyncio.run(press(2))
+    assert rp.state["step"] == 4
+    with pytest.raises(RuntimeError):
+        asyncio.run(rp.next_step())

@@ -41,6 +41,7 @@ class Replayer:
         self.engine = engine
         self.task: asyncio.Task | None = None
         self.state: dict[str, Any] = {"running": False}
+        self._groups: list[list[dict[str, Any]]] = []
 
     @property
     def running(self) -> bool:
@@ -52,6 +53,53 @@ class Replayer:
         events = events_for(name)
         self.state = {"running": True, "scenario": name, "total": len(events), "done": 0, "sim_time": None}
         self.task = asyncio.create_task(self._run(events, speed))
+        return self.state
+
+    # ------------------------------------------------------------ presenter mode: one step per key press
+
+    def start_manual(self, name: str) -> dict[str, Any]:
+        """The scenario's `steps` arrive one group at a time, when the presenter asks (`next_step`)."""
+        if self.running:
+            raise RuntimeError("a replay is already running")
+        sc = scenarios()[name]
+        raws = load_raw_records()
+        groups = sc.get("steps") or [[raw["id"]] for raw in events_for(name)]
+        self._groups = [[raws[i] for i in g] for g in groups]
+        self.state = {
+            "running": False,
+            "manual": True,
+            "scenario": name,
+            "step": 0,
+            "steps": len(self._groups),
+            "spotlight": sc.get("spotlight", []),
+            "total": sum(len(g) for g in self._groups),
+            "done": 0,
+            "sim_time": None,
+        }
+        self.engine.bus.publish({"type": "replay", **self.state})
+        return self.state
+
+    async def next_step(self) -> dict[str, Any]:
+        if not self.state.get("manual") or self.state["step"] >= self.state["steps"]:
+            raise RuntimeError("no more steps")
+        if self.state.get("busy"):
+            raise RuntimeError("still delivering the last step")
+        self.state["busy"] = True
+        group = self._groups[self.state["step"]]
+        bus = self.engine.bus
+        try:
+            for i, raw in enumerate(group):
+                if i:
+                    await asyncio.sleep(0.9)  # a beat between reports so each one registers
+                ts = _timestamp(raw)
+                self.state["sim_time"] = ts.isoformat()
+                bus.publish({"type": "clock", "sim_time": ts.isoformat(), "next": raw["id"]})
+                await self.engine.ingest(raw)
+                self.state["done"] += 1
+            self.state["step"] += 1
+        finally:
+            self.state["busy"] = False
+            bus.publish({"type": "replay", **self.state})
         return self.state
 
     async def stop(self) -> None:

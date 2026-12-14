@@ -3,6 +3,7 @@
 `LLM_PROVIDER` is the one switch for the language model:
   ollama    -> local model through Ollama (default; no data leaves the machine)
   anthropic -> Claude API (approved by the instructor); needs ANTHROPIC_API_KEY
+  gemini    -> Google Gemini API; needs GEMINI_API_KEY
   off       -> no model; rules only, everything goes to the manual queue
   recorded  -> replays the model's answers saved in an evaluation run (demo fallback, no model needed)
 """
@@ -22,7 +23,7 @@ RESULTS_DIR = REPO_DIR / "results"
 DOCS_DIR = REPO_DIR / "docs"
 FRONTEND_DIST = REPO_DIR / "frontend" / "dist"
 
-PROVIDERS = ("ollama", "anthropic", "off", "recorded")
+PROVIDERS = ("ollama", "anthropic", "gemini", "off", "recorded")
 
 
 @dataclass
@@ -43,6 +44,14 @@ class Settings:
     embeddings: bool = field(default_factory=lambda: os.getenv("EMBEDDINGS", "1") == "1")
     # live calls: local Whisper model for speech-to-text (base.en ~150 MB; small.en is more accurate, slower)
     whisper_model: str = field(default_factory=lambda: os.getenv("WHISPER_MODEL", "base.en"))
+    gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""))
+    gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"))
+    # per-call wait before giving up on one Gemini model (it is fast: a hang means move on)
+    gemini_timeout_s: float = field(default_factory=lambda: float(os.getenv("GEMINI_TIMEOUT_S", "12")))
+    # tried in order when the main model is busy or rate-limited
+    gemini_fallback_models: list[str] = field(
+        default_factory=lambda: os.getenv("GEMINI_FALLBACK_MODELS", "gemini-3.1-flash-lite,gemini-3.5-flash").split(",")
+    )
     # what the UI calls the model; the exact model version is still recorded in every assessment and the audit log
     model_label: str = field(default_factory=lambda: os.getenv("MODEL_LABEL", "Triage360 AI"))
     llm_timeout_s: float = field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT_S", "180")))
@@ -59,6 +68,7 @@ class Settings:
         return {
             "ollama": self.ollama_model,
             "anthropic": self.anthropic_model,
+            "gemini": self.gemini_model,
             "recorded": f"recorded output ({Path(self.recorded_results).stem})",
         }.get(self.llm_provider)
 

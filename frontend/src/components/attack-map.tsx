@@ -58,12 +58,14 @@ export function AttackMap({
   call,
   alerts = [],
   stage = false,
+  onSelect,
 }: {
   reports: ReportRow[]
   campaigns: Campaign[]
   call: LiveCall | null
   alerts?: HelpdeskAlert[]
   stage?: boolean
+  onSelect?: (reportId: string) => void
 }) {
   const liveCall = call && !call.ended_at && !reports.some((r) => r.id === call.id) ? call : null
   const times = [...reports.map((r) => +new Date(r.received_at)), ...(liveCall ? [+new Date(liveCall.sim_time)] : [])]
@@ -82,9 +84,9 @@ export function AttackMap({
     const px = x(+new Date(r.received_at))
     const prev = lastX[ch]
     let flip = 0
-    if (prev && px - prev.x < 26) {
+    if (prev && px - prev.x < 48) {
       flip = prev.flip === 1 ? -1 : 1
-      y += flip * 18
+      y += flip * 22
     }
     lastX[ch] = { x: px, flip }
     dots.push({ id: r.id, name: r.person?.split(' ')[0] ?? r.id, x: px, y, risk: r.risk as RiskLabel, campaign: r.campaign_id ?? null })
@@ -183,9 +185,11 @@ export function AttackMap({
           return (
             <g
               key={d.id}
-              className="animate-in zoom-in-50 fade-in duration-500"
+              className={cn('animate-in zoom-in-50 fade-in duration-500', !d.live && onSelect && 'cursor-pointer')}
               style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
+              onClick={() => !d.live && !d.id.startsWith('H-LIVE') && onSelect?.(d.id)}
             >
+              <title>{d.live ? 'Live call' : `${d.name}: click to see the message`}</title>
               {d.live && (
                 <circle cx={d.x} cy={d.y} r={20} fill="none" stroke={RISK_FILL[d.risk]} strokeWidth={2} className="animate-ping" style={{ transformBox: 'fill-box', transformOrigin: 'center' }} />
               )}

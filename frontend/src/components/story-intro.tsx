@@ -10,9 +10,12 @@ import { cn } from '@/lib/utils'
  * Space / right arrow = next, left arrow = back, Esc = skip.
  */
 
-// how long each scene stays before moving on (ms); the last scene waits for a key or click
-const DURATION = [4200, 4600, 4800, 5200, 5600, 4600]
+// the presenter narrates and moves on with →; only the call scene has sound
 const LAST = 6
+const SOUND: Record<number, string[]> = {
+  4: ['/audio/ring.wav', '/audio/intro_priya.wav'],
+  5: ['/audio/intro_helpdesk.wav'],
+}
 
 const CAPTIONS: ReactNode[] = [
   <>
@@ -55,16 +58,34 @@ const at = (x: number, y: number): CSSProperties => ({ left: `${x}%`, top: `${y}
 export function StoryIntro({ onClose }: { onClose: () => void }) {
   const [scene, setScene] = useState(0)
 
+  // the call scene: ring, the fake Priya, then the help desk saying yes
   useEffect(() => {
-    if (scene >= LAST) return
-    const t = setTimeout(() => setScene((s) => s + 1), DURATION.at(scene) ?? 4000)
-    return () => clearTimeout(t)
+    const clips = SOUND[scene]
+    if (!clips) return
+    let cancelled = false
+    const a = new Audio()
+    void (async () => {
+      for (const src of clips) {
+        if (cancelled) return
+        a.src = src
+        try {
+          await a.play()
+        } catch {
+          return // audio blocked or missing: the captions still tell the story
+        }
+        await new Promise((r) => (a.onended = r))
+      }
+    })()
+    return () => {
+      cancelled = true
+      a.pause()
+    }
   }, [scene])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
-      else if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'Enter') {
+      else if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === 'Enter') {
         e.preventDefault()
         setScene((s) => {
           if (s >= LAST) {
@@ -73,7 +94,7 @@ export function StoryIntro({ onClose }: { onClose: () => void }) {
           }
           return s + 1
         })
-      } else if (e.key === 'ArrowLeft') setScene((s) => Math.max(0, s - 1))
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') setScene((s) => Math.max(0, s - 1))
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -234,7 +255,7 @@ export function StoryIntro({ onClose }: { onClose: () => void }) {
         <p key={scene} className="animate-in fade-in slide-in-from-bottom-2 mx-auto max-w-5xl text-3xl leading-snug duration-500">
           {scene < LAST ? CAPTIONS.at(scene) : null}
         </p>
-        <p className="mt-2 text-xs text-muted-foreground">Space: next · ←: back · Esc: skip · Northwind Logistics is fictional</p>
+        <p className="mt-2 text-xs text-muted-foreground">→ next · ← back · Esc skip · Northwind Logistics is fictional</p>
       </div>
     </div>
   )

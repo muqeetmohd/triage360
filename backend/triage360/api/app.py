@@ -129,7 +129,7 @@ class BulkRequest(Actor):
 
 
 class ProviderChange(Actor):
-    provider: Literal["ollama", "anthropic", "off", "recorded"]
+    provider: Literal["ollama", "anthropic", "gemini", "off", "recorded"]
 
 
 class CallStart(Model):
@@ -150,6 +150,7 @@ class ReplayRequest(Model):
     scenario: str = "demo"
     speed: float = Field(default=60.0, gt=0, le=3600)
     reset: bool = True
+    manual: bool = False  # presenter mode: each step arrives on POST /api/replay/next
 
 
 # ---------------------------------------------------------------- helpers
@@ -277,6 +278,17 @@ async def get_report(rid: str) -> ReportDetail:
     if not (r and a):
         raise HTTPException(404, "report not found")
     return ReportDetail(report=r, assessment=a, campaign_id=_campaign_of().get(rid), person=_person(r))
+
+
+@app.get("/api/reports/{rid}/source")
+async def report_source(rid: str) -> dict[str, Any]:
+    """The original message as the employee saw it (synthetic seed data), for the on-screen preview."""
+    from ..adapters import load_raw_records
+
+    raw = load_raw_records().get(rid)
+    if raw is None:
+        raise HTTPException(404, "no original message for this report")
+    return raw
 
 
 @app.post("/api/reports/{rid}/risk", response_model=Assessment)
@@ -481,8 +493,19 @@ async def start_replay(body: ReplayRequest) -> dict[str, Any]:
         S.store.reset()
         S.calls.clear()
         S.engine.bus.publish({"type": "reset"})
-    audit.append(S.store, "system", "replay.started", body.scenario, {"speed": body.speed})
+    audit.append(S.store, "system", "replay.started", body.scenario, {"speed": body.speed, "manual": body.manual})
+    if body.manual:
+        return S.replayer.start_manual(body.scenario)
     return S.replayer.start(body.scenario, body.speed)
+
+
+@app.post("/api/replay/next")
+async def replay_next() -> dict[str, Any]:
+    """Presenter mode: deliver the next step of the scenario."""
+    try:
+        return await S.replayer.next_step()
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from None
 
 
 class InjectRequest(Model):

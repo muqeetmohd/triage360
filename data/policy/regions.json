@@ -1,0 +1,116 @@
+{
+ "_note": "Compliance settings per region. Triage360 is built for the strictest rule; going to a new country changes these settings, not the code. Not legal advice: to be confirmed by Legal and Privacy during the pilot.",
+ "default": "us-ma",
+ "regions": [
+  {
+   "id": "us-ma",
+   "name": "United States: Massachusetts",
+   "flag": "US",
+   "status": "Pilot region",
+   "intake": {
+    "mode": "Automatic",
+    "text": "Every email and Teams message from outside the company, and every call to the help desk, is screened as it arrives. Employees can also report anything that worries them."
+   },
+   "transcription_notice": "This call is transcribed by an automated system to protect your account. Audio is not recorded.",
+   "retention_days": 30,
+   "data_region": "United States",
+   "monitoring_scope": "Outside emails, outside Teams accounts, help-desk calls, and anything an employee reports. Internal conversations are never read.",
+   "before_go_live": [
+    "Legal and Privacy sign-off",
+    "Monitoring notice in the IT policy",
+    "Help-desk training"
+   ],
+   "laws": [
+    {
+     "name": "Massachusetts wiretap law (all-party consent)",
+     "design": "Every help-desk call starts with the transcription notice; audio is never stored"
+    },
+    {
+     "name": "US electronic-monitoring notice (e.g. New York, Connecticut, Delaware)",
+     "design": "Written notice to employees in the IT policy"
+    },
+    {
+     "name": "SEC cyber-incident disclosure (material incidents, 4 business days)",
+     "design": "Attack timeline and tamper-evident audit log give the evidence fast"
+    }
+   ],
+   "ai_act": "Not applicable (no EU staff in this region); the same design limits apply anyway",
+   "incident_reporting": "SEC Form 8-K within 4 business days of deciding an incident is material"
+  },
+  {
+   "id": "us-ca",
+   "name": "United States: California",
+   "flag": "US",
+   "status": "Next phase",
+   "intake": {
+    "mode": "Automatic",
+    "text": "Every email and Teams message from outside the company, and every call to the help desk, is screened as it arrives. Employees can also report anything that worries them."
+   },
+   "transcription_notice": "This call is transcribed by an automated system to protect your account. Audio is not recorded. By continuing, you consent to transcription.",
+   "retention_days": 30,
+   "data_region": "United States",
+   "monitoring_scope": "Outside emails, outside Teams accounts, help-desk calls, and anything an employee reports. Internal conversations are never read.",
+   "before_go_live": [
+    "Legal and Privacy sign-off",
+    "CPRA notice at collection for employees",
+    "Help-desk training"
+   ],
+   "laws": [
+    {
+     "name": "California Invasion of Privacy Act (all-party consent)",
+     "design": "Explicit consent wording in the transcription notice"
+    },
+    {
+     "name": "CPRA (employee personal data)",
+     "design": "Notice at collection; 30-day retention; employees can ask what was kept"
+    },
+    {
+     "name": "SEC cyber-incident disclosure",
+     "design": "Attack timeline and audit log"
+    }
+   ],
+   "ai_act": "Not applicable; the same design limits apply anyway",
+   "incident_reporting": "SEC Form 8-K within 4 business days of deciding an incident is material"
+  },
+  {
+   "id": "eu-de",
+   "name": "European Union: Germany",
+   "flag": "EU",
+   "status": "Scale phase: approvals pending",
+   "intake": {
+    "mode": "Report-only until the works council agrees",
+    "text": "Triage360 reads only what employees report, and company policy makes reporting suspicious messages mandatory. Help-desk calls are screened after the German notice. Automatic screening of outside messages starts only once the works council signs off."
+   },
+   "transcription_notice": "Dieses Gespräch wird zum Schutz Ihres Kontos automatisch transkribiert. Es wird keine Audioaufnahme gespeichert. (This call is transcribed automatically to protect your account. No audio is stored.)",
+   "retention_days": 14,
+   "data_region": "European Union only (model provider in an EU region, or the local model)",
+   "monitoring_scope": "Messages employees report, and help-desk calls. Internal conversations are never read.",
+   "before_go_live": [
+    "Data protection impact assessment (GDPR)",
+    "Works council agreement",
+    "Data processing agreement with the model provider",
+    "Help-desk training"
+   ],
+   "laws": [
+    {
+     "name": "GDPR: minimise, limit the purpose, keep briefly, assess the risk",
+     "design": "Masking before the AI, security use only, 14-day retention, impact assessment before go-live"
+    },
+    {
+     "name": "Works council co-determination (monitoring tools)",
+     "design": "Report-only mode until the works council agrees; reporting is mandatory under company policy"
+    },
+    {
+     "name": "EU AI Act",
+     "design": "No emotion recognition and no evaluation of employees: outside the banned and high-risk categories"
+    },
+    {
+     "name": "NIS2 incident reporting (early warning within 24 hours)",
+     "design": "Attack timeline and audit log ready for the 24-hour early warning"
+    }
+   ],
+   "ai_act": "Designed out of the prohibited (emotion recognition at work) and high-risk (evaluating employees) categories",
+   "incident_reporting": "NIS2 early warning within 24 hours, full notification within 72 hours"
+  }
+ ]
+}

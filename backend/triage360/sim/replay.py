@@ -29,11 +29,20 @@ def _timestamp(raw: dict[str, Any]) -> datetime:
     return datetime.fromisoformat(raw.get("received_at") or raw["created_at"])
 
 
+def _retimed(sc: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
+    """A scenario may move a report to another time of day (`retime`), e.g. to fit a later attack
+    into the demo morning. Only this replay sees the new time; the seed data is unchanged."""
+    when = (sc.get("retime") or {}).get(raw["id"])
+    if not when:
+        return raw
+    return {**raw, ("received_at" if "received_at" in raw else "created_at"): when}
+
+
 def events_for(name: str) -> list[dict[str, Any]]:
     sc = scenarios()[name]
     raws = load_raw_records()
     ids = list(raws) if sc["events"] == "all" else sc["events"]
-    return sorted((raws[i] for i in ids), key=_timestamp)
+    return sorted((_retimed(sc, raws[i]) for i in ids), key=_timestamp)
 
 
 class Replayer:
@@ -64,7 +73,7 @@ class Replayer:
         sc = scenarios()[name]
         raws = load_raw_records()
         groups = sc.get("steps") or [[raw["id"]] for raw in events_for(name)]
-        self._groups = [[raws[i] for i in g] for g in groups]
+        self._groups = [[_retimed(sc, raws[i]) for i in g] for g in groups]
         self.state = {
             "running": False,
             "manual": True,

@@ -225,6 +225,22 @@ export interface Kpis {
   }
 }
 
+export interface Region {
+  id: string
+  name: string
+  flag: string
+  status: string
+  intake: { mode: string; text: string }
+  transcription_notice: string
+  retention_days: number
+  data_region: string
+  monitoring_scope: string
+  before_go_live: string[]
+  laws: { name: string; design: string }[]
+  ai_act: string
+  incident_reporting: string
+}
+
 export interface Scenario {
   name: string
   description: string
@@ -279,7 +295,7 @@ export const api = {
   decideAction: (id: string, body: ActorBody & { decision: 'approve' | 'reject'; reason: string }) =>
     post<ProposedAction>(`/api/actions/${encodeURIComponent(id)}/decision`, body),
   bulkApprove: (body: ActorBody & { action_ids: string[] }) => post<unknown>('/api/actions/bulk-approve', body),
-  setProvider: (body: ActorBody & { provider: 'ollama' | 'anthropic' | 'off' | 'recorded' }) =>
+  setProvider: (body: ActorBody & { provider: 'ollama' | 'anthropic' | 'gemini' | 'off' | 'recorded' }) =>
     request<{ provider: string }>('/api/settings/provider', { method: 'PUT', body: JSON.stringify(body) }),
   alerts: () => request<HelpdeskAlert[]>('/api/helpdesk/alerts'),
   broadcasts: () => request<{ action_id: string; message: string; by: string; at: string }[]>('/api/helpdesk/broadcasts'),
@@ -298,6 +314,9 @@ export const api = {
   verifyAudit: () => request<ChainCheck>('/api/audit/verify'),
   processLog: () => request<{ markdown: string }>('/api/docs/process-log'),
   kpis: () => request<Kpis>('/api/kpis'),
+  compliance: () => request<{ note: string; active: string; regions: Region[] }>('/api/compliance'),
+  setRegion: (body: ActorBody & { region: string }) =>
+    request<{ region: string }>('/api/compliance/active', { method: 'PUT', body: JSON.stringify(body) }),
   sttStatus: () => request<{ installed: boolean; loaded: boolean; model: string }>('/api/stt'),
   sttWarmup: () => post<{ seconds: number; model: string }>('/api/stt/warmup'),
   currentCall: () => request<LiveCall | null>('/api/calls/current'),

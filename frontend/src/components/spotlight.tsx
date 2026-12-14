@@ -3,6 +3,7 @@ import { EyeOff, Headset, Pause, Play, ShieldAlert, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { api, type ReportDetail } from '@/lib/api'
+import { isOutside } from '@/lib/outside'
 import { cn } from '@/lib/utils'
 
 /**
@@ -79,18 +80,27 @@ export function Spotlight({ reportId, onClose }: { reportId: string; onClose: ()
   const raw = source.data as Raw | undefined
   const phrases = d ? flaggedPhrases(d) : []
   const channel = reportId.startsWith('E-') ? 'email' : reportId.startsWith('T-') ? 'teams' : 'helpdesk'
-  const person = d?.person ?? 'Someone'
+  const who = (d?.person ?? 'Someone').split(' ')[0]
+  const outside = isOutside(raw)
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-8" onClick={onClose} role="dialog" aria-label="Reported message">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-8" onClick={onClose} role="dialog" aria-label="The message">
       <div
-        className="animate-in zoom-in-95 fade-in w-full max-w-4xl overflow-hidden rounded-2xl border bg-card shadow-2xl duration-300"
+        className="animate-in zoom-in-95 fade-in max-h-full w-full max-w-4xl overflow-y-auto rounded-2xl border bg-card shadow-2xl duration-300 [@media(max-height:1000px)]:[zoom:0.85]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 border-b bg-muted/40 px-6 py-3">
           <p className="text-lg font-semibold">
-            {person.split(' ')[0]}{' '}
-            {channel === 'email' ? 'reported this email' : channel === 'teams' ? 'reported this Teams message' : 'called the IT help desk'}
+            {channel === 'helpdesk'
+              ? `${who} called the IT help desk`
+              : outside
+                ? `An outside ${channel === 'email' ? 'email' : 'Teams message'} to ${who}`
+                : `${who} reported this ${channel === 'email' ? 'email' : 'Teams message'}`}
+            {channel !== 'helpdesk' && raw && (
+              <span className="ml-2 text-sm font-normal text-muted-foreground">
+                {outside ? 'screened automatically as it arrived' : 'reported by the employee'}
+              </span>
+            )}
           </p>
           <span className="ml-auto text-sm text-muted-foreground">press → or click to continue</span>
           <button onClick={onClose} aria-label="Close" className="text-muted-foreground hover:text-foreground">

@@ -49,8 +49,14 @@ def compute(store: Store) -> dict[str, Any]:
 
     statuses = Counter(a.status for a in assessments.values())
     channels = Counter(r.channel.value for r in reports)
+    # an AI trick blocked: the message hides instructions for the AI (R17) AND the raise-only policy
+    # stopped the model from lowering the risk. The policy also steps in when the model simply rates
+    # a real attack a little lower; that is not a trick and is not counted here.
     injection_blocked = [
-        rid for rid, a in assessments.items() if any(t.node == "policy" and t.status == "blocked" for t in a.trace)
+        rid
+        for rid, a in assessments.items()
+        if any(h.rule_id == "R17" for h in a.rules.hits)
+        and any(t.node == "policy" and t.status == "blocked" for t in a.trace)
     ]
 
     camp_rows = []

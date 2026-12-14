@@ -1,6 +1,6 @@
 {
   "name": "Demo (live call): Finance MFA harvest",
-  "description": "The demo story without the 9:41 ticket. A normal call at 9:36 (no warning), then the attacker calls live at 9:41 and Triage360 warns the help desk while they are still talking.",
+  "description": "The demo story without the 9:41 ticket, plus a separate Operations attack (FleetTrack callback phishing, moved into the morning) to show that unrelated attacks stay apart. A normal call at 9:36 (no warning), then the attacker calls live at 9:41 and Triage360 warns the help desk while they are still talking.",
   "events": [
     "E-901",
     "H-901",
@@ -8,8 +8,16 @@
     "E-102",
     "E-103",
     "H-201",
-    "T-301"
+    "T-301",
+    "E-121",
+    "E-122",
+    "H-221"
   ],
+  "retime": {
+    "E-121": "2026-12-08T09:27:00-05:00",
+    "E-122": "2026-12-08T09:29:00-05:00",
+    "H-221": "2026-12-08T09:33:00-05:00"
+  },
   "live_call_times": [
     "2026-12-08T09:36:00-05:00",
     "2026-12-08T09:41:00-05:00"
@@ -29,11 +37,17 @@
     ],
     [
       "T-301"
+    ],
+    [
+      "E-121",
+      "E-122",
+      "H-221"
     ]
   ],
   "spotlight": [
     "E-101",
     "H-201",
-    "T-301"
+    "T-301",
+    "E-121"
   ]
 }

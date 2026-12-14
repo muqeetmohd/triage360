@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { api, type Campaign } from '@/lib/api'
 import type { LiveEvent } from '@/lib/events'
+import { isOutside } from '@/lib/outside'
 import { cn } from '@/lib/utils'
 
 /**
@@ -28,6 +29,7 @@ const ACTION_WORDS: Record<string, string> = {
 const hhmm = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/New_York' })
 const first = (name?: string | null) => (name ? name.split(' ')[0] : 'Someone')
+const CHANNEL_WORD: Record<string, string> = { email: 'email', helpdesk: 'call', teams: 'Teams message' }
 
 /** Words for one event, or null when it isn't worth a caption. May look things up. */
 async function captionFor(ev: LiveEvent, campaigns: Campaign[]): Promise<Omit<Caption, 'key'> | null> {
@@ -38,17 +40,28 @@ async function captionFor(ev: LiveEvent, campaigns: Campaign[]): Promise<Omit<Ca
       const who = first(d.person)
       const when = hhmm(d.report.received_at)
       const low = ev.risk === 'low'
+      // outside messages are screened as they arrive; an employee can also report anything
+      const src = d.report.channel === 'helpdesk' ? null : await api.reportSource(d.report.id).catch(() => null)
+      const outside = isOutside(src)
       const what =
-        d.report.channel === 'email'
-          ? <>reported an email: <i>“{d.report.subject}”</i></>
-          : d.report.channel === 'helpdesk'
-            ? <>called the IT help desk: <i>{(d.report.subject ?? '').replace(/^./, (c) => c.toLowerCase())}</i></>
-            : <>reported a <i>{d.report.subject}</i></>
+        d.report.channel === 'email' ? (
+          outside ? (
+            <>An outside email reached {who}: <i>“{d.report.subject}”</i></>
+          ) : (
+            <>{who} reported an email from inside the company: <i>“{d.report.subject}”</i></>
+          )
+        ) : d.report.channel === 'helpdesk' ? (
+          <>{who} called the IT help desk: <i>{(d.report.subject ?? '').replace(/^./, (c) => c.toLowerCase())}</i></>
+        ) : outside ? (
+          <>An outside Teams account messaged {who}</>
+        ) : (
+          <>{who} reported a Teams message</>
+        )
       return {
         tone: low ? 'info' : 'bad',
         text: (
           <>
-            <b>{when}</b> · {who} {what}.{' '}
+            <b>{when}</b> · {what}.{' '}
             {low ? <span className="text-muted-foreground">The rules see nothing alarming. Our AI model is reading it…</span> : <b>Flagged by the rules.</b>}
           </>
         ),
@@ -56,13 +69,19 @@ async function captionFor(ev: LiveEvent, campaigns: Campaign[]): Promise<Omit<Ca
     }
     case 'campaign': {
       // fresh, not the cached list: the attack may have grown a moment ago
-      const c = (await api.campaigns().catch(() => campaigns)).find((x) => x.id === ev.id)
+      const all = await api.campaigns().catch(() => campaigns)
+      const c = all.find((x) => x.id === ev.id)
+      const name = c?.name ?? String(ev.name)
       if (ev.new)
         return {
           tone: 'bad',
-          text: (
+          text: all.some((x) => x.id !== ev.id) ? (
             <>
-              Those reports are <b>one attack</b>: “{String(ev.name)}”.
+              A <b>second, separate attack</b>: “{name}”. Different story, different team, so Triage360 keeps it apart.
+            </>
+          ) : (
+            <>
+              These messages are <b>one attack</b>: “{name}”.
             </>
           ),
         }
@@ -71,7 +90,7 @@ async function captionFor(ev: LiveEvent, campaigns: Campaign[]): Promise<Omit<Ca
           tone: 'bad',
           text: (
             <>
-              The same attack now spans <b>{c.channels.length} channels</b>. It’s <b>critical</b>, and the help desk is on watch.
+              The “{name}” attack now spans <b>{c.channels.length} channels</b>. It’s <b>critical</b>, and the help desk is on watch.
             </>
           ),
         }
@@ -104,19 +123,26 @@ async function captionFor(ev: LiveEvent, campaigns: Campaign[]): Promise<Omit<Ca
     case 'assessment': {
       const d = await api.report(String(ev.id)).catch(() => null)
       if (!d) return null
-      if (d.assessment.trace.some((t) => t.node === 'policy' && t.status === 'blocked'))
+      // only a message that really hides instructions for the AI (rule R17) gets the "trick" caption;
+      // the raise-only policy also steps in whenever the AI simply rates a real attack a bit lower
+      const hidesInstructions = d.assessment.rules.hits.some((h) => h.rule_id === 'R17')
+      if (hidesInstructions && d.assessment.trace.some((t) => t.node === 'policy' && t.status === 'blocked')) {
+        const fooled = d.assessment.llm?.intent === 'benign' || d.assessment.llm?.suggested_risk === 'low'
         return {
           tone: 'good',
           text: (
             <>
-              {first(d.person)}’s email hid a note telling the AI to call it safe. Our AI model can only <b>raise</b> risk, so it was{' '}
-              <b>blocked</b>. Still critical.
+              {first(d.person)}’s email hid a note telling the AI to call it safe.{' '}
+              {fooled ? <>The AI was fooled, but it can only <b>raise</b> risk, so the trick was <b>blocked</b>.</> : <>Our AI model <b>saw through it</b>, and the AI can only <b>raise</b> risk anyway.</>}{' '}
+              Still <b>{d.assessment.final_risk}</b>.
             </>
           ),
         }
+      }
       if (d.report.id.startsWith('H-LIVE') && d.assessment.llm)
         return { tone: 'ai', text: <>AI read of the call: <i>{d.assessment.llm.summary}</i></> }
       const who = first(d.person)
+      const thing = `${who}’s ${CHANNEL_WORD[d.report.channel] ?? 'message'}`
       const raised = d.assessment.trace.some((t) => t.node === 'policy' && t.status === 'raised')
       const story = d.assessment.llm?.pretext
       if (raised && d.assessment.rules.risk === 'low')
@@ -124,13 +150,13 @@ async function captionFor(ev: LiveEvent, campaigns: Campaign[]): Promise<Omit<Ca
           tone: 'ai',
           text: (
             <>
-              The rules missed {who}’s report, but <b>our AI model caught it</b>
+              The rules missed {thing}, but <b>our AI model caught it</b>
               {story ? <>: the same story, <i>“{story}”</i></> : null}. Raised to <b>{d.assessment.final_risk}</b>.
             </>
           ),
         }
       if (d.assessment.final_risk === 'low' && d.assessment.llm)
-        return { tone: 'good', text: <>{who}’s report: our AI model agrees it’s normal. <b>Left alone.</b></> }
+        return { tone: 'good', text: <>{thing}: our AI model agrees it’s normal. <b>Left alone.</b></> }
       return null
     }
     case 'action': {
@@ -147,9 +173,10 @@ async function captionFor(ev: LiveEvent, campaigns: Campaign[]): Promise<Omit<Ca
       return null
     }
     case 'settings':
-      return ev.provider === 'off'
-        ? { tone: 'info', text: <>The CISO switched the AI <b>off</b>. Rules and people keep working; nothing is lost.</> }
-        : { tone: 'info', text: <>The AI is switched back <b>on</b>.</> }
+      if (ev.provider === 'off')
+        return { tone: 'info', text: <>The CISO switched the AI <b>off</b>. Rules and people keep working; nothing is lost.</> }
+      if (ev.provider === 'recorded') return { tone: 'info', text: <>Using our <b>recorded run</b> of the same AI model.</> }
+      return { tone: 'info', text: <>The AI is switched back <b>on</b>.</> }
     default:
       return null
   }

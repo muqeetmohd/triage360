@@ -72,8 +72,10 @@ export function AttackMap({
   const t0 = times.length ? Math.min(...times) : 0
   const t1raw = times.length ? Math.max(...times) : t0 + 3600_000
   const t1 = Math.max(t1raw, t0 + 30 * 60_000)
-  const pad = (t1 - t0) * 0.04
-  const x = (t: number) => X0 + ((t - (t0 - pad)) / (t1 + pad - (t0 - pad))) * (X1 - X0)
+  // more room on the right: the newest dots (and the live call) sit there, with their name labels
+  const padL = (t1 - t0) * 0.04
+  const padR = (t1 - t0) * 0.1
+  const x = (t: number) => X0 + ((t - (t0 - padL)) / (t1 + padR - (t0 - padL))) * (X1 - X0)
 
   // place dots; nudge dots that would overlap in the same lane
   const dots: Dot[] = []
@@ -108,7 +110,7 @@ export function AttackMap({
 
   const ticks: number[] = []
   const step = t1 - t0 > 3 * 3600_000 ? 3600_000 : t1 - t0 > 90 * 60_000 ? 30 * 60_000 : 15 * 60_000
-  if (times.length) for (let t = Math.ceil((t0 - pad) / step) * step; t <= t1 + pad; t += step) ticks.push(t)
+  if (times.length) for (let t = Math.ceil((t0 - padL) / step) * step; t <= t1 + padR; t += step) ticks.push(t)
 
   // help-desk warnings: a dashed line from the call to the attack it matched (live or finished)
   const matches = alerts
@@ -205,7 +207,7 @@ export function AttackMap({
 
       <div className="flex flex-col gap-2 overflow-y-auto">
         {campaigns.length === 0 && (
-          <p className="text-sm text-muted-foreground">No attack found yet. Reports that share an indicator or a story will join up here.</p>
+          <p className="text-sm text-muted-foreground">No attack found yet. Messages and calls that share an indicator or a story will join up here.</p>
         )}
         {campaigns.map((c) => (
           <div
@@ -218,10 +220,10 @@ export function AttackMap({
             <span className={cn('font-semibold', stage && 'text-base')}>{c.name}</span>
             <RiskBadge risk={c.risk as RiskLabel} />
             <span className="text-sm text-muted-foreground">
-              {c.report_ids.length} reports · {c.channels.length} channel{c.channels.length > 1 ? 's' : ''}
+              {c.report_ids.length} messages and calls · {c.channels.length} channel{c.channels.length > 1 ? 's' : ''}
             </span>
             <span className="w-full text-sm text-muted-foreground">
-              {c.risk_reason.replace('highest member risk is', 'highest report risk:').replace(/\(([^)]*)\)/, (_, ch: string) => `(${ch.replace('helpdesk', 'calls')})`)}
+              {c.risk_reason.replace('highest member risk is', 'highest risk:').replace(/\(([^)]*)\)/, (_, ch: string) => `(${ch.replace('helpdesk', 'calls')})`)}
             </span>
             <ul className="w-full text-sm">
               {c.links

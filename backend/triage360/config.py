@@ -19,6 +19,7 @@ REPO_DIR = BACKEND_DIR.parent
 DATA_DIR = REPO_DIR / "data"
 SEED_DIR = DATA_DIR / "seed"
 TESTSET_DIR = DATA_DIR / "testset"
+POLICY_DIR = DATA_DIR / "policy"
 RESULTS_DIR = REPO_DIR / "results"
 DOCS_DIR = REPO_DIR / "docs"
 FRONTEND_DIST = REPO_DIR / "frontend" / "dist"

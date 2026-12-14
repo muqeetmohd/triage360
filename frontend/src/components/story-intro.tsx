@@ -237,9 +237,6 @@ export function StoryIntro({ onClose }: { onClose: () => void }) {
             This is how MGM’s 2023 breach reportedly began: one call to the IT help desk.
           </p>
           <p className="text-5xl font-bold text-risk-critical">MGM reported a $100 million hit.</p>
-          <p className="mt-4 text-3xl">
-            Now: the same morning, <span className="font-bold">with Triage360.</span>
-          </p>
           <button
             onClick={onClose}
             className="mt-2 rounded-lg bg-foreground px-6 py-2.5 text-lg font-medium text-background hover:opacity-90"

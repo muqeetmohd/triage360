@@ -114,13 +114,16 @@ export function LiveCallPanel({ stage = false }: { stage?: boolean }) {
   return (
     <div className={cn('flex h-full min-h-0 flex-col gap-3', stage && 'text-[15px]')}>
       <CallHeader call={c} stage={stage} />
-      {c?.alert && <Warning call={c} measuredMs={measured?.callId === c.id ? measured.ms : null} stage={stage} />}
-      {c?.ended_at && c.lines.length > 0 && <AiRead callId={c.id} matched={c.alert?.campaign_name} />}
-      <Signals hits={c?.hits ?? []} active={!!c} />
-      <Transcript call={c} stage={stage} speaking={mic.speaking} />
+      {/* the middle scrolls if it must, so the call buttons below always stay on screen (125% zoom) */}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+        {c?.alert && <Warning call={c} measuredMs={measured?.callId === c.id ? measured.ms : null} stage={stage} />}
+        {c?.ended_at && c.lines.length > 0 && <AiRead callId={c.id} matched={c.alert?.campaign_name} />}
+        <Signals hits={c?.hits ?? []} active={!!c} />
+        <Transcript call={c} stage={stage} speaking={mic.speaking} />
+      </div>
 
       {/* controls: kept small so the projected view stays clean */}
-      <div className="flex flex-col gap-2 border-t pt-3">
+      <div className="flex shrink-0 flex-col gap-2 border-t pt-3">
         {!live ? (
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={() => start.mutate()} disabled={start.isPending} className="gap-2">
@@ -197,6 +200,8 @@ export function LiveCallPanel({ stage = false }: { stage?: boolean }) {
 
 function CallHeader({ call, stage }: { call: LiveCall | null; stage: boolean }) {
   const live = call && !call.ended_at
+  const compliance = useQuery({ queryKey: ['compliance'], queryFn: api.compliance })
+  const region = compliance.data?.regions.find((r) => r.id === compliance.data?.active)
   return (
     <div className="flex items-start gap-3">
       <span
@@ -222,6 +227,11 @@ function CallHeader({ call, stage }: { call: LiveCall | null; stage: boolean }) 
         ) : (
           <p className="text-sm text-muted-foreground">Calls are transcribed on this machine. Audio is never stored.</p>
         )}
+        {live && region && (
+          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground italic" title={region.name}>
+            Caller heard: “{region.transcription_notice}”
+          </p>
+        )}
       </div>
       {call && (
         <Badge variant="outline" className="gap-1 border-risk-critical/40 text-risk-critical">
@@ -234,10 +244,22 @@ function CallHeader({ call, stage }: { call: LiveCall | null; stage: boolean }) 
 
 function Warning({ call, measuredMs, stage }: { call: LiveCall; measuredMs: number | null; stage: boolean }) {
   const a = call.alert!
+  const secs = measuredMs ?? (a.stt_ms != null && a.check_ms != null ? a.stt_ms + a.check_ms : null)
+  if (call.ended_at)
+    return (
+      <div role="status" className="shrink-0 rounded-xl border-2 border-risk-critical bg-risk-critical/12 px-4 py-2.5">
+        <p className={cn('flex items-center gap-2 font-bold text-risk-critical', stage ? 'text-lg' : 'text-base')}>
+          <ShieldAlert className="size-5" /> Warned: don't reset, verify by callback
+        </p>
+        <p className="text-sm">
+          Matched the “{a.campaign_name}” attack{secs != null ? ` · warned in ${(secs / 1000).toFixed(1)} s` : ''} · no AI model on this path
+        </p>
+      </div>
+    )
   return (
     <div
       role="alert"
-      className="animate-in zoom-in-95 fade-in rounded-xl border-2 border-risk-critical bg-risk-critical/12 p-4 duration-300"
+      className="animate-in zoom-in-95 fade-in shrink-0 rounded-xl border-2 border-risk-critical bg-risk-critical/12 p-4 duration-300"
     >
       <div className="flex items-center gap-2 text-risk-critical">
         <ShieldAlert className={cn('size-5', stage && 'size-7')} />
@@ -264,7 +286,7 @@ function Warning({ call, measuredMs, stage }: { call: LiveCall; measuredMs: numb
 function Signals({ hits, active }: { hits: RuleHit[]; active: boolean }) {
   const lit = new Map(hits.map((h) => [h.rule_id, h]))
   return (
-    <div className="flex flex-wrap gap-1.5" aria-label="Signals heard on this call">
+    <div className="flex shrink-0 flex-wrap gap-1.5" aria-label="Signals heard on this call">
       {SIGNALS.map((s) => {
         const h = lit.get(s.id)
         return (
@@ -288,15 +310,16 @@ function Signals({ hits, active }: { hits: RuleHit[]; active: boolean }) {
 }
 
 function Transcript({ call, stage, speaking }: { call: LiveCall | null; stage: boolean; speaking: boolean }) {
-  const end = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLDivElement>(null)
   const n = call?.lines.length ?? 0
   useEffect(() => {
-    // braces matter: newer browsers return a Promise here, and React would treat it as a cleanup
-    void end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+    // scroll only the transcript itself: scrollIntoView would also scroll the panel and push the warning out of view
+    const el = box.current
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
   }, [n])
   const trigger = call?.alert?.line_seq
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border bg-muted/30 p-3">
+    <div ref={box} className="min-h-[4.5rem] flex-1 overflow-y-auto rounded-lg border bg-muted/30 p-3">
       {!call?.lines.length && (
         <p className="text-sm text-muted-foreground">{call && !call.ended_at ? 'Listening…' : 'The transcript will appear here.'}</p>
       )}
@@ -321,7 +344,6 @@ function Transcript({ call, stage, speaking }: { call: LiveCall | null; stage: b
           </li>
         )}
       </ol>
-      <div ref={end} />
     </div>
   )
 }
@@ -363,7 +385,7 @@ function AiRead({ callId, matched }: { callId: string; matched?: string }) {
   const reading = !a || a.status === 'pending_model'
   const ok = a && (a.llm_status === 'ok' || a.llm_status === 'retried_ok') && a.llm
   return (
-    <div className="animate-in fade-in rounded-lg border border-sky-500/40 bg-sky-500/6 p-3 text-sm duration-300">
+    <div className="animate-in fade-in shrink-0 rounded-lg border border-sky-500/40 bg-sky-500/6 p-3 text-sm duration-300">
       <p className="flex items-center gap-2 font-semibold">
         <Brain className="size-4 text-sky-600 dark:text-sky-400" />
         {reading ? 'AI is reading the whole call…' : ok ? 'AI read of the call' : 'AI read unavailable here: the rules decided'}

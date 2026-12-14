@@ -68,6 +68,15 @@ function Confusion({ m }: { m: EvalResult['classification']['confusion_matrix'] 
   )
 }
 
+// the vendor stays out of the presentation: the exact model is in each result file's config
+const PROVIDER_WORDS: Record<string, string> = {
+  off: 'no AI model',
+  ollama: 'Triage360 AI (local model)',
+  gemini: 'Triage360 AI (cloud model)',
+  anthropic: 'Triage360 AI (cloud model)',
+  recorded: 'Triage360 AI (recorded run)',
+}
+
 export default function EvaluationPage() {
   const runs = useQuery({ queryKey: ['eval-runs'], queryFn: api.evalRuns })
   const tags = (runs.data ?? []).map((r) => r.tag)
@@ -114,8 +123,7 @@ export default function EvaluationPage() {
       {r && (
         <>
           <p className="-mt-2 text-sm text-muted-foreground">
-            {r.note || 'No note'} · {String(r.config.provider)}
-            {r.config.model ? ` · ${r.config.provider === 'anthropic' ? 'Triage360 AI' : String(r.config.model)}` : ''}
+            {r.note || 'No note'} · {PROVIDER_WORDS[String(r.config.provider)] ?? 'Triage360 AI'}
             {r.config.thinking ? ' · thinking' : ''} · {new Date(r.created_at).toLocaleString()}
             {r.commit && ` · commit ${r.commit}`}
           </p>

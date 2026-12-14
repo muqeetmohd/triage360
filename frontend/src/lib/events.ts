@@ -23,6 +23,9 @@ export function useLiveEvents(max = 40, { toasts = true }: { toasts?: boolean } 
       setFeed((f) => [ev, ...f].slice(0, max))
       if (ev.type !== 'clock' && ev.type !== 'model_started') qc.invalidateQueries({ queryKey: ['kpis'] })
       switch (ev.type) {
+        case 'compliance':
+          qc.invalidateQueries({ queryKey: ['compliance'] })
+          break
         case 'call':
           qc.invalidateQueries({ queryKey: ['call'] })
           if (ev.event === 'ended') qc.invalidateQueries({ queryKey: ['alerts'] })

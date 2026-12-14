@@ -149,7 +149,7 @@ def test_presenter_mode_delivers_one_step_per_press():
     engine = Engine(Store(":memory:"))
     rp = Replayer(engine)
     state = rp.start_manual("demo_live")
-    assert state["steps"] == 4 and state["spotlight"] == ["E-101", "H-201", "T-301"]
+    assert state["steps"] == 5 and state["spotlight"] == ["E-101", "H-201", "T-301", "E-121"]
 
     async def press(n: int) -> None:
         for _ in range(n):
@@ -157,7 +157,10 @@ def test_presenter_mode_delivers_one_step_per_press():
 
     asyncio.run(press(2))
     assert {r.id for r in engine.store.reports()} == {"E-901", "H-901", "E-101", "E-102", "E-103"}
-    asyncio.run(press(2))
-    assert rp.state["step"] == 4
+    asyncio.run(press(3))
+    assert rp.state["step"] == 5
+    # the Operations attack is moved into the demo morning; the seed data keeps its own time
+    moved = next(r for r in engine.store.reports() if r.id == "H-221")
+    assert moved.received_at.strftime("%H:%M") == "09:33"
     with pytest.raises(RuntimeError):
         asyncio.run(rp.next_step())

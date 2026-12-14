@@ -301,13 +301,13 @@ def _recorded_embeddings(path: str) -> dict[str, list[float]]:
 def embed(texts: list[str]) -> list[list[float]]:
     """Text embeddings from the local embedding model. Raises LLMUnavailable if Ollama is down.
 
-    In recorded mode, vectors saved by the evaluation run are replayed first, so story links work
-    without any model. A text that was never recorded needs the live embedding model.
+    Vectors saved by the evaluation run are replayed first: they are this same model's output for
+    the same text, so story links still work if Ollama is down or the backup recorded run is on.
+    A text that was never recorded needs the live embedding model.
     """
-    if settings.llm_provider == "recorded":
-        rec = _recorded_embeddings(settings.recorded_results)
-        if rec and all(t in rec for t in texts):
-            return [rec[t] for t in texts]
+    rec = _recorded_embeddings(settings.recorded_results) if settings.recorded_results else {}
+    if rec and all(t in rec for t in texts):
+        return [rec[t] for t in texts]
     if not settings.embeddings:
         raise LLMUnavailable("embeddings are switched off (EMBEDDINGS=0)")
     try:

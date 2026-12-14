@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # secrets and settings (e.g. ANTHROPIC_API_KEY, LLM_PROVIDER) live in .env, which git ignores
-if [ -f .env ]; then set -a; . ./.env; set +a; fi
+# values set on the command line win over .env, e.g. LLM_PROVIDER=recorded scripts/run.sh
+if [ -f .env ]; then pre="$(export -p)"; set -a; . ./.env; set +a; eval "$pre"; fi
 if [ ! -f frontend/dist/index.html ] || [ -n "${REBUILD:-}" ]; then
   (cd frontend && npm install --silent && npm run build --silent)
 fi

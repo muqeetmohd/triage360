@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ChevronDown, Clapperboard, Clock, MailWarning, Play, Power, RotateCcw, ShieldCheck, ShieldX } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Clapperboard, Clock, Landmark, MailWarning, Play, Power, RotateCcw, ShieldCheck, ShieldX } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -8,6 +8,7 @@ import { AttackMap } from '@/components/attack-map'
 import { CaptionBar } from '@/components/caption-bar'
 import { LiveCallPanel } from '@/components/live-call'
 import { PipelineFlow } from '@/components/pipeline-flow'
+import { CompliancePanel } from '@/components/compliance-panel'
 import { Spotlight } from '@/components/spotlight'
 import { StoryIntro } from '@/components/story-intro'
 import { Button } from '@/components/ui/button'
@@ -39,6 +40,7 @@ export default function CommandPage() {
   const alerts = useQuery({ queryKey: ['alerts'], queryFn: api.alerts })
   const [intro, setIntro] = useState(false)
   const [spot, setSpot] = useState<string | null>(null)
+  const [complianceOpen, setComplianceOpen] = useState(false)
   const replay = (health.data?.replay ?? {}) as { manual?: boolean; step?: number; steps?: number; busy?: boolean; spotlight?: string[] }
 
   // the demo's key reports open their message preview as they arrive
@@ -60,7 +62,7 @@ export default function CommandPage() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
-      if (intro || el.closest('input, textarea, [contenteditable]')) return
+      if (intro || complianceOpen || el.closest('input, textarea, [contenteditable]')) return
       if (e.key === 'Escape' && spot) setSpot(null)
       if (e.key !== 'ArrowRight' && e.key !== 'PageDown') return
       e.preventDefault()
@@ -69,7 +71,7 @@ export default function CommandPage() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [intro, spot, replay.manual, replay.step, replay.steps, replay.busy, next])
+  }, [intro, complianceOpen, spot, replay.manual, replay.step, replay.steps, replay.busy, next])
   // focus moment: when the help desk is warned, everything except the call fades back for a few seconds
   const [focus, setFocus] = useState(false)
   const focusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -88,10 +90,12 @@ export default function CommandPage() {
     <div className="flex h-dvh flex-col gap-3 overflow-hidden bg-background p-4">
       {intro && <StoryIntro onClose={() => setIntro(false)} />}
       {spot && <Spotlight reportId={spot} onClose={() => setSpot(null)} />}
+      {complianceOpen && <CompliancePanel onClose={() => setComplianceOpen(false)} />}
       <TopBar
         connected={connected}
         simTime={simTime}
         onIntro={() => setIntro(true)}
+        onCompliance={() => setComplianceOpen(true)}
         onSpot={(id) => setTimeout(() => setSpot(id), 600)}
         stepLabel={replay.manual ? `Morning: step ${replay.step ?? 0} of ${replay.steps ?? 0}${(replay.step ?? 0) < (replay.steps ?? 0) ? ' · press →' : ' · done'}` : undefined}
       />
@@ -100,7 +104,7 @@ export default function CommandPage() {
         <Panel title="Live call" subtitle="What the help-desk agent sees, as it happens" highlight={focus}>
           <LiveCallPanel stage />
         </Panel>
-        <Panel title="One attack, three channels" subtitle="Each dot is a report. Lines join reports from the same attack." dim={focus}>
+        <Panel title="Attacks across channels" subtitle="Each dot is a message or a call. Lines join the ones from the same attack." dim={focus}>
           <AttackMap
             reports={reports.data ?? []}
             campaigns={campaigns.data ?? []}
@@ -110,7 +114,7 @@ export default function CommandPage() {
             onSelect={setSpot}
           />
         </Panel>
-        <Panel title="Architecture, live" subtitle="Each step lights up as a report passes through it" scroll dim={focus}>
+        <Panel title="Architecture, live" subtitle="Each step lights up as a message passes through it" scroll dim={focus}>
           <PipelineFlow feed={feed} modelLabel={health.data?.model_label ?? undefined} />
         </Panel>
       </div>
@@ -155,12 +159,14 @@ function TopBar({
   connected,
   simTime,
   onIntro,
+  onCompliance,
   onSpot,
   stepLabel,
 }: {
   connected: boolean
   simTime?: string
   onIntro: () => void
+  onCompliance: () => void
   onSpot: (id: string) => void
   stepLabel?: string
 }) {
@@ -174,7 +180,7 @@ function TopBar({
       api.setProvider({
         actor: me.actor,
         role: me.role,
-        provider: v ? ((health.data?.default_provider ?? 'ollama') as 'ollama' | 'anthropic' | 'recorded') : 'off',
+        provider: v ? ((health.data?.default_provider ?? 'ollama') as 'ollama' | 'anthropic' | 'gemini' | 'recorded') : 'off',
       }),
     onSuccess: () => void health.refetch(),
     onError: (e) => toast.error('Only an analyst can use the off switch', { description: String(e) }),
@@ -188,6 +194,12 @@ function TopBar({
     onError: (e) => toast.error('Could not start the demo', { description: String(e) }),
   })
   const reset = useMutation({ mutationFn: api.reset })
+  // backup for the day: if the live AI is slow, replay our recorded run of the same model (Reset undoes it)
+  const recorded = useMutation({
+    mutationFn: () => api.setProvider({ actor: me.actor, role: me.role, provider: 'recorded' }),
+    onSuccess: () => void health.refetch(),
+    onError: (e) => toast.error('Could not switch to the recorded run', { description: String(e) }),
+  })
   const trick = useMutation({
     mutationFn: () => api.inject('E-141'),
     onSuccess: (r) => onSpot(r.id),
@@ -213,6 +225,15 @@ function TopBar({
       {stepLabel && <span className="rounded-md bg-muted px-2.5 py-1 text-sm font-medium">{stepLabel}</span>}
 
       <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
+        <Button size="sm" variant="outline" className="h-7 gap-1.5" onClick={onCompliance}>
+          <Landmark className="size-3.5" /> Compliance
+        </Button>
+        {/* live story matching needs the local embedding model: say so before the demo, not during it */}
+        {health.data && !health.data.ollama_reachable && health.data.embed_model !== 'off' && health.data.provider !== 'recorded' && (
+          <span className="rounded-md border border-risk-critical bg-risk-critical/10 px-2 py-1 font-semibold text-risk-critical">
+            Story matching off: open the Ollama app
+          </span>
+        )}
         <Chip label="Owner" value="CISO" />
         <Chip label="Risk tier" value="High" />
         <Tooltip>
@@ -258,6 +279,9 @@ function TopBar({
               <MailWarning /> Send trick email
             </DropdownMenuItem>
             <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => recorded.mutate()} disabled={health.data?.provider === 'recorded'}>
+              <Power /> Backup: use the recorded AI run
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => reset.mutate()}>
               <RotateCcw /> Reset
             </DropdownMenuItem>
@@ -284,7 +308,7 @@ function KpiStrip({ k }: { k?: Kpis }) {
     {
       label: 'Attacks found',
       value: String(k?.campaigns.total ?? 0),
-      sub: k?.campaigns.cross_channel ? `${k.campaigns.cross_channel} across several channels` : 'from all reports so far',
+      sub: k?.campaigns.cross_channel ? `${k.campaigns.cross_channel} across several channels` : 'from everything screened so far',
       tone: (k?.campaigns.total ?? 0) > 0 ? 'bad' : undefined,
     },
     {

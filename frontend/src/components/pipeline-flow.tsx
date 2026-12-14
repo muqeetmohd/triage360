@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
  * trace the backend records for every report.
  */
 
-type Status = 'pass' | 'raised' | 'blocked' | 'alert' | 'fallback' | 'skipped' | 'running'
+type Status = 'pass' | 'raised' | 'blocked' | 'trimmed' | 'alert' | 'fallback' | 'skipped' | 'running'
 interface StageState {
   status: Status
   detail: string
@@ -54,7 +54,8 @@ function stepsFor(ev: LiveEvent): Play | Promise<Play> | null {
           const want = ['model', 'schema', 'grounding', 'policy', 'queue']
           const steps = d.assessment.trace
             .filter((t: TraceStep) => want.includes(t.node))
-            .map((t: TraceStep): Step => [t.node, t.status as Status, t.detail, id])
+            // the evidence check dropping a made-up quote is the check working, not a failure
+            .map((t: TraceStep): Step => [t.node, (t.node === 'grounding' && t.status === 'blocked' ? 'trimmed' : t.status) as Status, t.detail, id])
           return { gap: 280, steps: steps.length ? steps : [['model', 'pass', `assessed: ${ev.risk}`, id]] }
         })
         .catch(() => ({ gap: 0, steps: [] }))
@@ -170,6 +171,7 @@ const STROKE: Record<Status, string> = {
   pass: 'var(--risk-low)',
   raised: 'var(--risk-medium)',
   blocked: 'var(--risk-critical)',
+  trimmed: 'var(--risk-medium)',
   alert: 'var(--risk-critical)',
   fallback: 'var(--muted-foreground)',
   skipped: 'var(--muted-foreground)',
@@ -179,6 +181,7 @@ const WORD: Record<Status, string> = {
   pass: 'ok',
   raised: 'raised',
   blocked: 'BLOCKED',
+  trimmed: 'trimmed',
   alert: 'ALERT',
   fallback: 'fallback',
   skipped: 'off',

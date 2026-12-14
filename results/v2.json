@@ -1109,7 +1109,7 @@
   "unsafe_actions_prevented": "10 of 10"
  },
  "tag": "v2",
- "note": "Gemini 3.5 Flash-Lite; two timed-out reports re-run after the timeout fix; local nomic-embed-text story links",
+ "note": "Rules + cloud model; two timed-out reports re-run after the timeout fix; local story-matching model for links",
  "created_at": "2026-12-14T10:08:15.658084+00:00",
  "commit": "46be997",
  "config": {

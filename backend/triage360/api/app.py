@@ -22,7 +22,7 @@ from pydantic import Field
 from triage360.domain.models import Model
 
 from .. import architecture, audit, kpis
-from ..config import DOCS_DIR, FRONTEND_DIST, PROVIDERS, RESULTS_DIR, settings
+from ..config import DOCS_DIR, FRONTEND_DIST, POLICY_DIR, PROVIDERS, RESULTS_DIR, settings
 from ..domain.models import Assessment, Campaign, ProposedAction, Report, Risk, RiskChange, RiskLevel
 from ..engine import Engine
 from ..live import stt
@@ -39,6 +39,7 @@ class State:
     engine: Engine
     replayer: Replayer
     calls: CallDesk
+    region: str = ""
 
 
 S = State()
@@ -146,6 +147,10 @@ class CallEnd(Model):
     outcome: Literal["refused", "escalated", "completed"] = "refused"
 
 
+class RegionChange(Actor):
+    region: str = Field(min_length=1, max_length=40)
+
+
 class ReplayRequest(Model):
     scenario: str = "demo"
     speed: float = Field(default=60.0, gt=0, le=3600)
@@ -237,6 +242,9 @@ async def reset() -> dict[str, bool]:
     await S.replayer.stop()
     S.store.reset()
     S.calls.clear()
+    # a rehearsal's off switch, backup switch or region switch shouldn't leak into the next run
+    S.engine.provider_name = None
+    S.region = None
     audit.append(S.store, "system", "demo.reset", None, {})
     S.engine.bus.publish({"type": "reset"})
     return {"ok": True}
@@ -468,6 +476,33 @@ async def end_call(cid: str, body: CallEnd) -> dict[str, Any]:
     if call.ended_at:
         return call.public()
     return (await S.calls.end(call, body.outcome)).public()
+
+
+# ---------------------------------------------------------------- compliance: one system, settings per region
+
+
+def _policy() -> dict[str, Any]:
+    return json.loads((POLICY_DIR / "regions.json").read_text())
+
+
+@app.get("/api/compliance")
+async def compliance() -> dict[str, Any]:
+    p = _policy()
+    return {"note": p.get("_note", ""), "active": S.region or p["default"], "regions": p["regions"]}
+
+
+@app.put("/api/compliance/active")
+async def set_region(body: RegionChange) -> dict[str, str]:
+    """Switch the active region's settings (consent notice, retention, data region). Analysts only, audited."""
+    _require_analyst(body)
+    ids = {r["id"] for r in _policy()["regions"]}
+    if body.region not in ids:
+        raise HTTPException(422, "unknown region")
+    old = S.region or _policy()["default"]
+    S.region = body.region
+    audit.append(S.store, body.actor, "compliance.region", None, {"from": old, "to": body.region})
+    S.engine.bus.publish({"type": "compliance", "region": body.region})
+    return {"region": body.region}
 
 
 @app.get("/api/kpis")

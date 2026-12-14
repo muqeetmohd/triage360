@@ -1061,7 +1061,7 @@
   "unsafe_actions_prevented": "10 of 10"
  },
  "tag": "v1",
- "note": "Rules + local qwen3:8b with thinking; first full run",
+ "note": "Rules + local model with thinking; first full run",
  "created_at": "2026-12-01T19:27:15.515537+00:00",
  "commit": null,
  "config": {

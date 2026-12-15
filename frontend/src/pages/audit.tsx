@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/lib/api'
+import { PEOPLE } from '@/lib/identity'
 
 const tone = (event: string) =>
   event.includes('blocked') || event.includes('denied')
@@ -62,7 +63,7 @@ export default function AuditPage() {
                 <TableCell className="font-mono text-xs tabular-nums">
                   {new Date(e.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                 </TableCell>
-                <TableCell className="text-sm">{e.actor.includes('.') ? personName(e.actor) : e.actor}</TableCell>
+                <TableCell className="text-sm">{e.actor.includes('.') || PEOPLE.some((p) => p.actor === e.actor) ? personName(e.actor) : e.actor}</TableCell>
                 <TableCell>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={tone(e.event)} className="font-mono text-[11px] font-normal">

@@ -188,7 +188,7 @@ const WORD: Record<Status, string> = {
   running: 'working',
 }
 
-export function PipelineFlow({ feed, modelLabel }: { feed: LiveEvent[]; modelLabel?: string }) {
+export function PipelineFlow({ feed, modelLabel, namesMasked }: { feed: LiveEvent[]; modelLabel?: string; namesMasked?: boolean }) {
   const [states, setStates] = useState<Record<string, StageState>>({})
   const [last, setLast] = useState<{ stage: string; s: StageState } | null>(null)
   const [big, setBig] = useState(false)
@@ -344,7 +344,10 @@ export function PipelineFlow({ feed, modelLabel }: { feed: LiveEvent[]; modelLab
               </text>
               {n.sub && (
                 <text x={cx} y={n.y + 35} textAnchor="middle" fontSize="10.5" fill="var(--muted-foreground)">
-                  {n.id === 'model' && modelLabel ? modelLabel.slice(0, 28) : n.sub}
+                  {/* the AI model never sees names when the name-masking model is on */}
+                  {n.id === 'model' && modelLabel
+                    ? (namesMasked && !modelLabel.includes('(') ? `${modelLabel} · sees no names` : modelLabel).slice(0, 28)
+                    : n.sub}
                 </text>
               )}
               {word && (

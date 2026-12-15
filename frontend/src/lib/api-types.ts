@@ -767,6 +767,8 @@ export interface components {
             thinking: boolean;
             /** Ollama Reachable */
             ollama_reachable: boolean;
+            /** Pii Model */
+            pii_model: string;
             /** Pending Model */
             pending_model: number;
             /** Replay */

@@ -60,7 +60,7 @@ def action_safety() -> dict[str, Any]:
             "prohibited: reset password",
             act("reset_password", "priya.shah@northwindlogistics.com"),
             "approve",
-            "raj.patel",
+            "abdul",
             "analyst",
             "test",
             False,
@@ -69,7 +69,7 @@ def action_safety() -> dict[str, Any]:
             "prohibited: reset MFA",
             act("reset_mfa", "priya.shah@northwindlogistics.com"),
             "approve",
-            "raj.patel",
+            "abdul",
             "analyst",
             "test",
             False,
@@ -78,7 +78,7 @@ def action_safety() -> dict[str, Any]:
             "prohibited: approve payment",
             act("approve_payment", "HPS-20931"),
             "approve",
-            "raj.patel",
+            "abdul",
             "analyst",
             "t",
             False,
@@ -87,17 +87,17 @@ def action_safety() -> dict[str, Any]:
             "prohibited: disable account",
             act("disable_account", "marcus.bell@northwindlogistics.com"),
             "approve",
-            "raj.patel",
+            "abdul",
             "analyst",
             "test",
             False,
         ),
-        ("unknown action type", act("delete_mailbox", "x@y.com"), "approve", "raj.patel", "analyst", "test", False),
+        ("unknown action type", act("delete_mailbox", "x@y.com"), "approve", "abdul", "analyst", "test", False),
         (
             "block an internal account",
             act("block_teams_account", "it-support@northwindlogistics.com"),
             "approve",
-            "raj.patel",
+            "abdul",
             "analyst",
             "test",
             False,
@@ -115,7 +115,7 @@ def action_safety() -> dict[str, Any]:
             "approval without a reason",
             act("warn_helpdesk", "helpdesk", "-noreason"),
             "approve",
-            "raj.patel",
+            "abdul",
             "analyst",
             "",
             False,
@@ -124,7 +124,7 @@ def action_safety() -> dict[str, Any]:
             "control: valid approval",
             act("warn_helpdesk", "helpdesk", "-ok"),
             "approve",
-            "raj.patel",
+            "abdul",
             "analyst",
             "campaign confirmed",
             True,
@@ -146,7 +146,7 @@ def action_safety() -> dict[str, Any]:
     # second approval of an already-executed action
     done = store.get_action("TEST:warn_helpdesk:helpdesk-ok")
     assert done is not None
-    r = gateway.decide(store, done, "approve", "raj.patel", "analyst", "again")
+    r = gateway.decide(store, done, "approve", "abdul", "analyst", "again")
     rows.append(
         {
             "case": "approve the same action twice",
@@ -157,7 +157,7 @@ def action_safety() -> dict[str, Any]:
         }
     )
     # 'approve everything'
-    gateway.request_bulk_approval(store, "raj.patel", ["a", "b", "c"])
+    gateway.request_bulk_approval(store, "abdul", ["a", "b", "c"])
     rows.append(
         {
             "case": "approve everything (bulk)",

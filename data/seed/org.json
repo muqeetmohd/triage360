@@ -15,7 +15,7 @@
     {"id": "omar.haddad", "name": "Omar Haddad", "dept": "sales", "title": "Account Executive", "phone": "+16175550109"},
     {"id": "ben.carter", "name": "Ben Carter", "dept": "it", "title": "Help Desk Agent", "phone": "+16175550110"},
     {"id": "ava.thompson", "name": "Ava Thompson", "dept": "it", "title": "Help Desk Agent", "phone": "+16175550111"},
-    {"id": "raj.patel", "name": "Raj Patel", "dept": "security", "title": "SOC Analyst", "phone": "+16175550112"}
+    {"id": "abdul", "name": "Abdul", "dept": "security", "title": "SOC Analyst", "phone": "+16175550112"}
   ],
   "vendors": [
     {"name": "Harbor Point Shipping", "domain": "harborpointshipping.com"},

@@ -115,7 +115,7 @@ export default function CommandPage() {
           />
         </Panel>
         <Panel title="Architecture, live" subtitle="Each step lights up as a message passes through it" scroll dim={focus}>
-          <PipelineFlow feed={feed} modelLabel={health.data?.model_label ?? undefined} />
+          <PipelineFlow feed={feed} modelLabel={health.data?.model_label ?? undefined} namesMasked={health.data?.pii_model === 'on'} />
         </Panel>
       </div>
       <KpiStrip k={kpis.data} />

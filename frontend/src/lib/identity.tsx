@@ -13,7 +13,7 @@ export interface Identity {
 }
 
 export const PEOPLE: Identity[] = [
-  { actor: 'raj.patel', role: 'analyst', label: 'Raj Patel · SOC analyst' },
+  { actor: 'abdul', role: 'analyst', label: 'Abdul · SOC analyst' },
   { actor: 'ben.carter', role: 'viewer', label: 'Ben Carter · Help desk (viewer)' },
   { actor: 'guest', role: 'viewer', label: 'Guest · read only' },
 ]

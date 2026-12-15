@@ -25,7 +25,7 @@ import { useIdentity } from '@/lib/identity'
 
 const ACTION_LABEL: Record<string, string> = {
   warn_helpdesk: 'Warn the help desk',
-  purge_email: 'Purge reported emails',
+  purge_email: 'Remove the fake emails',
   block_teams_account: 'Block outside Teams account',
   notify_group: 'Heads-up to the targeted team',
 }

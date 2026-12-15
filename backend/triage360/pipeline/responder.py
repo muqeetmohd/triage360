@@ -18,6 +18,14 @@ ASK_WORDS = {
 }
 
 
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+def _received(n: int) -> str:
+    return f"{_plural(n, 'employee')} received emails from this sender."
+
+
 def draft_actions(
     campaign: Campaign, reports: dict[str, Report], assessments: dict[str, Assessment]
 ) -> list[ProposedAction]:
@@ -45,7 +53,7 @@ def draft_actions(
             f"Remove every message from {sender}"
             + (f" with subject '{subjects[0]}'" if subjects else "")
             + " from all mailboxes.",
-            f"{sum(r.indicators.sender_address == sender for r in emails)} employees reported this sender.",
+            _received(sum(r.indicators.sender_address == sender for r in emails)),
         )
 
     for acct in dict.fromkeys(a for r in members if r.channel == Channel.teams for a in r.indicators.accounts):
@@ -53,7 +61,7 @@ def draft_actions(
             "block_teams_account",
             acct,
             f"Block the outside account {acct} from contacting Northwind users in Teams.",
-            "Outside account posing as internal staff in a reported campaign.",
+            "Outside account posing as internal staff in this attack.",
         )
 
     add(
@@ -61,7 +69,7 @@ def draft_actions(
         "helpdesk",
         f"Expect calls about {group} staff asking for {ask}. Verify every caller by calling back the number "
         "on file. Do not reset MFA or passwords over the phone for these staff until the SOC clears this.",
-        f"Campaign '{campaign.name}' targets {group} staff across {len(campaign.channels)} channel(s).",
+        f"The '{campaign.name}' attack targets {group} staff across {_plural(len(campaign.channels), 'channel')}.",
     )
     if campaign.target_group:
         add(
